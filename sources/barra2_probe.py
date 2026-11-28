@@ -4,7 +4,7 @@
 
 For one month (default 202501): per input, the array shape, chunk (block) size, packing and the
 time to read the Tasmania pilot box through GDAL's multidimensional /vsis3/ driver, then the
-unpacked daily values at the Fern Tree pixel. Needs GDAL's Python bindings (osgeo) and network
+unpacked daily values at the kunanyi test pixel. Needs GDAL's Python bindings (osgeo) and network
 access to s3://bom-opendata-climate; no credentials.
 """
 import sys
@@ -22,7 +22,7 @@ ROOT = ("/vsis3/bom-opendata-climate/BARRA2/output/reanalysis/AUST-04/BOM/ERA5/h
         "BARRA-C2/v1")
 VERSION = "v20250528"
 TASMANIA = (143.5, 149.0, -44.0, -39.3)      # lon min, lon max, lat min, lat max (as gadi/agcd_sums.R)
-FERN_TREE = (147.262, -42.923)
+TEST_SITE = (147.262, -42.923)
 INPUTS = [("day", "tasmax"), ("day", "sfcWindmax"), ("day", "pr"), ("1hr", "hurs")]
 
 
@@ -43,13 +43,13 @@ def main(month="202501"):
         box = a.GetView(f"[:,{iy.min()}:{iy.max() + 1},{ix.min()}:{ix.max() + 1}]").ReadAsArray()
         t2 = time.time()
         scale, offset = a.GetScale() or 1.0, a.GetOffset() or 0.0
-        py, px = int(np.argmin(abs(lat - FERN_TREE[1]))), int(np.argmin(abs(lon - FERN_TREE[0])))
+        py, px = int(np.argmin(abs(lat - TEST_SITE[1]))), int(np.argmin(abs(lon - TEST_SITE[0])))
         pt = a.GetView(f"[:,{py},{px}]").ReadAsArray().astype(float) * scale + offset
         dims = "x".join(str(d.GetSize()) for d in a.GetDimensions())
         print(f"{freq}/{var}: {dims} at {abs(lat[1] - lat[0]):.4f} deg, chunks {a.GetBlockSize()}, "
               f"{(a.GetStructuralInfo() or {}).get('COMPRESS', '?')}, scale {scale:.6g} offset {offset:.6g} "
               f"'{a.GetUnit()}'; open {t1 - t0:.1f} s; Tasmania box {box.shape} in {t2 - t1:.1f} s; "
-              f"Fern Tree pixel ({lat[py]:.3f}, {lon[px]:.3f}) min {pt.min():.4g} mean {pt.mean():.4g} "
+              f"kunanyi test pixel ({lat[py]:.3f}, {lon[px]:.3f}) min {pt.min():.4g} mean {pt.mean():.4g} "
               f"max {pt.max():.4g}")
 
 

@@ -96,7 +96,7 @@ map: `refugia_candidates_map.png` from `pilots/australia/candidate_map.R`.
 
 Design, inputs and the access probe: [`notes/fire_weather.md`](notes/fire_weather.md).
 Daily McArthur FFDI from xclim (as the Australian Climate Service), per cell and fire year
-(July to June); first consumer is epicormic (Tasmanian fires, Fern Tree).
+(July to June); first use is local, a test site on kunanyi/Mount Wellington.
 
 - [x] decide the domain, index, grid, sums and metrics (2026-11-26)
 - [x] probe BARRA-C2 on public S3: layout, chunking, packing, Tasmania read times (`sources/barra2_probe.py`)

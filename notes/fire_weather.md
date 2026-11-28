@@ -6,11 +6,10 @@ year-to-year noise, and which cells hold on to mild fire weather? Same sums,
 same metrics, same scoring within IBRA as the AGCD exposure pilot. Decided
 2026-11-26 (see `framework.md`).
 
-The first consumer is epicormic, a site on Tasmanian fires for landowners
-and volunteer brigade training around Fern Tree (kunanyi/Mount Wellington).
-It reads the cell tables; slope-scale and hourly work for Fern Tree (wind on
-high-danger hours, case-study days) stays there, not here. Background and
-sources: epicormic `notes/fern-tree-fire-weather-and-modelling.md`.
+The first use is local: fire weather at a test site on kunanyi/Mount
+Wellington, above Hobart. That work reads the cell tables; slope-scale and
+hourly work (wind on high-danger hours, case-study days) belongs with it, not
+here.
 
 ## Index
 
@@ -95,15 +94,15 @@ trend in observed FFDI (Harris and Lucas 2019).
 
 A fire-weather refugium is a cell in the favourable quarter of its IBRA
 region for trend or velocity and for persistence, as for the thermal
-candidates. Wet forest like Fern Tree's is a conditional refugium: it
+candidates. Wet forest like that on kunanyi's lower slopes is a conditional refugium: it
 protects in ordinary years and becomes fuel in extreme ones, so the
 worst-years persistence is the number that matters there.
 
 ## Scale
 
 Level 10 cells (about 8 km) and a 4.4 km reanalysis describe regional fire
-weather, not slope, aspect or gully scale. Fern Tree falls in one or two
-cells. Validate against stations 094087 (kunanyi summit, 1260 m; BoM warns
+weather, not slope, aspect or gully scale. The kunanyi test site falls in
+one or two cells. Validate against stations 094087 (kunanyi summit, 1260 m; BoM warns
 its wind record is sometimes badly affected) and 094029 (Hobart, Ellerslie
 Road).
 
@@ -136,7 +135,7 @@ Road).
   about 4 hours for the three daily inputs and 18 hours for `hurs` from a
   single process; on Gadi (`/g/data/ob53`, needs membership) it is a local
   read.
-- Fern Tree pixel (42.930 S, 147.260 E), January 2025: daily Tmax 288.2 to
+- kunanyi test pixel (42.930 S, 147.260 E), January 2025: daily Tmax 288.2 to
   302.3 K (15 to 29 C); daily max wind 2.8 to 10.9 m/s (10 to 39 km/h);
   rain mean 1.1e-05 kg m-2 s-1, times 86400 = 0.96 mm/day (about 30 mm for
   the month, wettest day 9.8 mm); hourly RH 30.1 to 99.6%.
@@ -156,7 +155,7 @@ BARRA-C2 July 2024 to June 2025 from S3, KBDI spun up from 2022, xclim
 - Tasmania: FFDI median 2.5, 99th percentile 15.1, maximum 43.1. Highest
   mean FFDI and most days >= 12 in the Midlands and Derwent Valley, lowest
   in the west, as expected.
-- Fern Tree pixel (42.900 S, 147.250 E): mean 3.6, maximum 20.6 on
+- kunanyi test pixel (42.900 S, 147.250 E): mean 3.6, maximum 20.6 on
   2025-03-20 (26.4 C, 23% RH, 29 km/h, DF 7.6), 13 days >= 12, none >= 25;
   1,246 mm of rain over the fire year.
 - Gate: per-cell sums over 1,092 level 10 cells equal the direct pixel totals
@@ -183,7 +182,7 @@ The one-year test rerun locally with xclim 0.61.1 and xarray 2026.1.0
 (imports from `xclim.indices`) gives output identical to the 1.0.1 run:
 every variable in `kbdi_df_2022_2025.nc` and `ffdi_fy2025.nc` has the same
 missing-value pattern and a largest absolute difference of 0. xclim returns
-`ffdi` as (lat, lon, time); terra reads that file correctly (the Fern Tree
+`ffdi` as (lat, lon, time); terra reads that file correctly (the kunanyi test
 pixel through terra, as `gadi/ffdi_sums.R` reads it, gives the same maximum
 of 20.62 on 2025-03-20 and 13 days >= 12 as xarray).
 
@@ -214,13 +213,13 @@ without killing the job, which supports file cache being counted. About 3 SU.
 
 Checks on the 46 level 10 files (`data/ffdi_L10/`, not in git): 1,092 cells every fire year,
 2,965 land pixels and the same npix every year, ndays = npix x days everywhere (no missing
-days), n_ge12 + n_mild = ndays, cell-mean FFDI 0.74 to 8.71. The Fern Tree cell (`aa6e77`) has 4
+days), n_ge12 + n_mild = ndays, cell-mean FFDI 0.74 to 8.71. The kunanyi test cell (`aa6e77`) has 4
 land pixels.
 
 First look (not the framework's trend or scoring): Tasmania-wide mean FFDI by decade 2.57
 (1980s), 2.60 (1990s), 3.23 (2000s), 3.04 (2010s), 2.96 (2020-2025); ordinary least squares
 over fire years 1980-2025 +0.15 per decade (naive standard error 0.05) for mean FFDI and +1.4
-days per decade (0.6) for days >= 12 per pixel; Fern Tree cell +0.14 (0.06) and +1.0 (0.5). The
+days per decade (0.6) for days >= 12 per pixel; kunanyi test cell +0.14 (0.06) and +1.0 (0.5). The
 worst fire years by days >= 12 are 2003, 2008, 2007, 2001, 2016, 2019 and 2013; the mildest
 2011, 1986, 1985 and 1987.
 
@@ -228,5 +227,6 @@ worst fire years by days >= 12 are 2003, 2008, 2007, 2001, 2016, 2019 and 2013; 
 
 - Decided 2026-11-26: AGCD rain (and Tmax) for KBDI and the drought factor;
   run on Gadi (`gadi/ffdi_probe.sh`, `gadi/ffdi.pbs`, see `gadi/README.md`).
-- Whether a Fern Tree-only hourly FFDI (exact co-occurrence) belongs in
-  epicormic as the local check on the daily index (proposed: yes).
+- Whether an hourly FFDI for the kunanyi test site alone (exact
+  co-occurrence) belongs with the local work as the check on the daily
+  index (proposed: yes).
