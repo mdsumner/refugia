@@ -17,7 +17,7 @@ marked "checked" have been read from a source page.
 ## Australia, fire weather
 
 See `fire_weather.md`. BARRA-C2 on S3 checked 2026-11-26 (`sources/barra2_probe.py`); the rest is
-from the epicormic research notes (2026-11-26), to check when used.
+from desk research on 2026-11-26, to check when used.
 
 | source | variable | feeds | access |
 |---|---|---|---|
