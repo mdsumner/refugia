@@ -24,21 +24,31 @@ The container image and project defaults follow imos-sor/nci (`jk72`, `gdal-r-py
 
 Daily McArthur FFDI for the Tasmania pilot and its level 10 cell sums, fire
 years 1980-2025 (July to June; design in `notes/fire_weather.md`). Needs
-`gv90`, `jk72`, `zv2` (AGCD), `ob53` (BARRA2) and, for the default python,
-`xp65` (NCI's shared `conda/analysis3`). First, on a login node:
+`gv90`, `jk72`, `zv2` (AGCD) and `ob53` (BARRA2); `xp65` (NCI's shared
+`conda/analysis3`) only if you choose `-v PYENV=xp65`. First, on a login node:
 
     bash gadi/ffdi_probe.sh
 
 It lists your memberships, the BARRA-C2 and AGCD files the job will read, and
-which python imports xclim. Then a one-year test, then the lot:
+which python imports xclim, and gives a verdict per stage. Then a one-year test, then the lot:
 
-    qsub -P gv90 -l storage=gdata/zv2+gdata/ob53+gdata/jk72+gdata/xp65 \
+    qsub -P gv90 -l storage=gdata/zv2+gdata/ob53+gdata/jk72 \
       -l walltime=01:00:00 -v FIRST=2025,LAST=2025 gadi/ffdi.pbs
-    qsub -P gv90 -l storage=gdata/zv2+gdata/ob53+gdata/jk72+gdata/xp65 gadi/ffdi.pbs
+    qsub -P gv90 -l storage=gdata/zv2+gdata/ob53+gdata/jk72 gadi/ffdi.pbs
 
-Keep the default `PYENV=xp65`: the probe on 2026-11-26 found xclim 0.61.1 in
-xp65's `conda/analysis3` and none in the container (`-v PYENV=sif` would use
-the container's python, if it ever has xclim). The test also writes `kbdi_df_1970_2025.nc` (KBDI and drought factor
+Stage 1 runs in the container's python by default (`PYENV=sif`, xclim 1.0.1
+since the image of 2026-11-27). `-v PYENV=xp65`, with `+gdata/xp65` added to
+`storage`, uses xp65's `conda/analysis3` (xclim 0.61.1) instead; the 1980-2025
+run of 2026-11-27 used that. The two give identical files: to check, write a
+test to another folder and compare,
+
+    qsub -P gv90 -l storage=gdata/zv2+gdata/ob53+gdata/jk72 -l walltime=01:00:00 \
+      -v FIRST=2025,LAST=2025,OUTDIR=/g/data/jk72/$USER/refugia/ffdi_sif gadi/ffdi.pbs
+    module load singularity
+    singularity exec -B /g/data /g/data/jk72/$USER/sif_lib/gdal-r-python-extras_latest.sif \
+      python3 gadi/ffdi_compare.py /g/data/jk72/$USER/refugia/ffdi/daily /g/data/jk72/$USER/refugia/ffdi_sif/daily
+
+The test also writes `kbdi_df_1970_2025.nc` (KBDI and drought factor
 for 1970-2025, about 450 MB), which the full run reuses because SPINUP and
 LAST are the same. Check the test's "Memory Used" in the job log: it includes
 the full KBDI, so it is the peak for the full run (default 16 GB; rerun with

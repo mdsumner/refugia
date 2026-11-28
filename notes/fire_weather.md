@@ -186,6 +186,26 @@ missing-value pattern and a largest absolute difference of 0. xclim returns
 pixel through terra, as `gadi/ffdi_sums.R` reads it, gives the same maximum
 of 20.62 on 2025-03-20 and 13 days >= 12 as xarray).
 
+## Container python (2026-11-29)
+
+The GDAL container (`gdal-r-python-extras`, sif pulled 2026-11-27 14:32 AEDT)
+now has xclim 1.0.1, xarray 2026.4.1.dev32, netCDF4 1.7.5.1 and scipy 1.18.1;
+its R has terra 1.9.60 and s2 1.1.13 (`gadi/ffdi_probe.sh` on Gadi). So stage
+1 runs in the container by default (`PYENV=sif`), and `xp65` is needed only
+for `-v PYENV=xp65`. Locally, the same image run on the Gadi-layout test
+copies gives files identical to those from xclim 0.61.1, KBDI included
+(`gadi/ffdi_compare.py`: same missing pattern, largest difference 0, every
+variable). The 1980-2025 files on Gadi came from xp65 (0.61.1); they are not
+rerun.
+
+`sources/barra2_probe.py` (BARRA-C2 over public S3, January 2025) gives the
+same values in the container and with a local GDAL master build, but the
+container is about 5 times faster: 29 s against 141 s for the probe, 21 s
+against 123 s for the month of hourly `hurs` over Tasmania (GDAL 3.13.3,
+netCDF 4.9.3, curl 8.18 against GDAL 3.14.0dev, netCDF 4.9.2, curl 8.5; not
+yet separated). Without NCI, the hourly humidity for 1979-2025 is then about
+3 hours over S3 in the container, against the 18 hours estimated above.
+
 ## First Gadi test (2026-11-27 AEDT)
 
 The one-year test finished KBDI for 1970-2025 (7.7 minutes, `kbdi_df_1970_2025.nc` written)
