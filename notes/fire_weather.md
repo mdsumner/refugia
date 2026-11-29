@@ -298,7 +298,8 @@ region-mean cumulative FFDI) are 2007, 2008, 2016 and 2019 in most regions, with
   45 of 934 cells reach 2, nearly all in TSE (23) and TSR (15), along the south-east coast.
 - 129 candidates (114 by trend, 15 by velocity only), 9 to 25 a region by construction:
   clusters in the north-west and the west-central highlands, on the Ben Lomond plateau
-  (BEL), in the far south (TSR) and on kunanyi's lower slopes (TSE).
+  (BEL) and in the far south (TSR). In TSE: four cells on kunanyi and its foothills, three on
+  the Tasman Peninsula, and four in the Eastern Tiers and on the east coast.
 - The kunanyi test cell (`aa6e77`, TSE, 4 land pixels) is a candidate: cumulative FFDI 1,031
   a fire year, trend +51 a decade (lowest 1% of TSE, snr 1.27), 0.51 days >= 25 a year,
   mild share 0.980 overall and 0.965 in TSE's worst years (top 4%).
