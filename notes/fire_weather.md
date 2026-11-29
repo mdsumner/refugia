@@ -273,6 +273,12 @@ change over the 45 years divided by the residual sd. Percentiles are within IBRA
 Candidate: lowest quarter of the region for the cumulative FFDI trend or its velocity, and
 top quarter for the share of mild days (FFDI < 12) in the region's five worst fire years.
 
+Lead flag (decided 2026-11-29): the trend is ranked as a share of the cell's climatology
+(`fire_candidate`, 92 cells; see "Relative-trend variant" below). The candidate counts in
+this section were written first and rank the absolute trend; that flag is kept as
+`fire_candidate_abs` (134 cells), and its candidates are drawn against the lead's in
+`data/results/fig_ffdi_tasmania_compare.png`.
+
 Regions by cell centre; the 83 coastal cells centred over water take the nearest region
 (`cells_in_polygons(nearest_km = 5)`; all within 3.7 km, median 0.8 km): 61 go to KIN, TSE,
 TSR and TWE and are scored (column `ibra_nearest`), 22 go to Furneaux. Furneaux (97 cells) is
@@ -284,7 +290,7 @@ meridian through it: 0.39 km to TSE from a cell among the Furneaux islands about
 `method = "geo"` is right. (`nearest()` measures to polygon centroids unless
 `centroids = FALSE`, which is why it looked wrong too.)
 
-| IBRA | cells | cumulative FFDI a year | trend per decade | snr | cells snr >= 2 | days >= 25 a year | mild share, worst years | candidates |
+| IBRA | cells | cumulative FFDI a year | trend per decade | snr | cells snr >= 2 | days >= 25 a year | mild share, worst years | candidates, absolute trend |
 |---|---|---|---|---|---|---|---|---|
 | TWE | 241 | 677 [599, 750] | 32 [21, 44] | 1.23 [0.86, 1.80] | 9 | 0.12 [0.00, 0.38] | 0.984 [0.976, 0.992] | 28 |
 | TSE | 175 | 1522 [1155, 1870] | 98 [73, 133] | 1.58 [1.06, 2.44] | 30 | 1.60 [0.45, 4.02] | 0.896 [0.846, 0.958] | 14 |
@@ -306,7 +312,7 @@ region-mean cumulative FFDI) are 2007, 2008, 2016 and 2019 in most regions, with
 - The trend has not emerged from year-to-year noise in most places: median snr 1.27, and
   63 of 995 cells reach 2, nearly all in TSE (30), TSR (22) and TWE (9), along the south and
   south-east coasts.
-- 134 candidates (115 by trend, 19 by velocity only; 7 of them coastal cells placed by
+- 134 candidates by the absolute trend (115 by trend, 19 by velocity only; 7 of them coastal cells placed by
   nearest region), 10 to 28 a region by construction: clusters in the north-west and the
   west-central highlands, on the Ben Lomond plateau (BEL) and in the far south (TSR). In
   TSE: five on and south of kunanyi (147.2 to 147.3 E), three on the Tasman Peninsula, four
@@ -332,15 +338,17 @@ machine, so the fire block waits until it can be run end to end.
 ## Relative-trend variant (2026-11-29)
 
 The same flag with the cumulative FFDI trend as a share of the cell's own climatology
-(`slope_rel_decade_cffdi`, % a decade; flag `fire_candidate_rel`, beside the unchanged
-`fire_candidate`). The signal-to-noise ratio does not change (a constant per cell). Velocity
+(`slope_rel_decade_cffdi`, % a decade). It is the lead flag, `fire_candidate`; the absolute
+ranking is kept as `fire_candidate_abs`. (In PR #36 the two were `fire_candidate_rel` and
+`fire_candidate`.) The signal-to-noise ratio does not change (a constant per cell). Velocity
 is not re-ranked: the relative trend over the gradient of log climatology is the same quantity
 to first order, and computed that way it is the absolute velocity again (ratio median 0.996,
 10th to 90th percentile 0.910 to 1.097; Spearman 0.995). `ffdi_exposure.R` also writes
-`data/ffdi_trend_comparison.csv`; `ffdi_map.R` also draws
-`data/results/fig_ffdi_tasmania_relative.png` (the relative trend, and where the two flags differ).
+`data/ffdi_trend_comparison.csv`. `ffdi_map.R` draws the relative trend and the lead flag in
+`data/results/fig_ffdi_tasmania.png`, and the absolute trend and where the two flags differ in
+`data/results/fig_ffdi_tasmania_compare.png`.
 
-| IBRA | cells | r, climatology and trend | r, climatology and relative trend | rank r, mild share and trend | rank r, mild share and relative trend | candidates | relative | both | absolute only | relative only |
+| IBRA | cells | r, climatology and trend | r, climatology and relative trend | rank r, mild share and trend | rank r, mild share and relative trend | candidates, absolute | candidates, relative (lead) | both | absolute only | relative only |
 |---|---|---|---|---|---|---|---|---|---|---|
 | TWE | 241 | 0.19 | -0.13 | -0.17 | -0.09 | 28 (19) | 26 (15) | 26 | 2 | 0 |
 | TSE | 175 | 0.25 | -0.46 | -0.03 | 0.58 | 14 (10) | 8 (2) | 8 | 6 | 0 |
@@ -380,9 +388,9 @@ rest pass on velocity alone).
 
 ## Open decisions
 
-- Which trend the fire flag ranks (2026-11-29): absolute (`fire_candidate`, 134 cells) or as a
-  share of the climatology (`fire_candidate_rel`, 92). Proposed: relative, because the
-  absolute ranking mostly counts mildness twice; keep both columns in the export.
+- Decided 2026-11-29: the fire flag ranks the trend as a share of the climatology
+  (`fire_candidate`, 92 cells), because the absolute ranking mostly counts mildness twice;
+  the absolute flag stays as `fire_candidate_abs` (134), and both go in the export.
 - Decided 2026-11-26: AGCD rain (and Tmax) for KBDI and the drought factor;
   run on Gadi (`gadi/ffdi_probe.sh`, `gadi/ffdi.pbs`, see `gadi/README.md`).
 - Whether an hourly FFDI for the kunanyi test site alone (exact

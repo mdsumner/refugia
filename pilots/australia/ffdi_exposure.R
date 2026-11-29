@@ -20,17 +20,17 @@
 ##
 ## Each is scored as a percentile within the cell's IBRA region: by cell centre, or for a coastal
 ## cell centred over water the nearest region within 5 km (all are within 4 km); FUR is dropped,
-## as in agcd_exposure.R. A fire-weather candidate is in the favourable quarter of its region
-## for the cumulative FFDI trend or velocity (lowest) and for worst-years persistence (highest).
-## Trend and velocity are ranked signed, not as magnitudes (unlike tmax, FFDI trends take both
-## signs, and an easing trend is favourable).
+## as in agcd_exposure.R. A fire-weather candidate (fire_candidate) is in the favourable quarter
+## of its region for the cumulative FFDI trend relative to the cell's climatology
+## (slope_rel_decade_cffdi, % a decade) or for velocity (lowest), and for worst-years persistence
+## (highest). Trend and velocity are ranked signed, not as magnitudes (unlike tmax, FFDI trends
+## take both signs, and an easing trend is favourable).
 ##
-## Relative variant: the same flag with the trend as a share of the cell's own climatology
-## (slope_rel_decade_cffdi, % a decade), because absolute trends grow with the climatology and
-## so does the persistence arm: ranked absolute, the lowest trends are mostly the mildest cells
-## again. Velocity is not re-ranked: the relative trend over the gradient of log climatology is
-## the same quantity to first order (it is checked here). fire_candidate_rel uses the relative
-## trend; fire_candidate is unchanged. Writes ffdi_exposure_L10.rds/.csv,
+## The trend is ranked relative because absolute trends grow with the climatology and so does
+## the persistence arm: ranked absolute, the lowest trends are mostly the mildest cells again.
+## The absolute ranking is kept as fire_candidate_abs. Velocity is the same either way: the
+## relative trend over the gradient of log climatology equals the absolute trend over the
+## gradient of the climatology to first order (checked here). Writes ffdi_exposure_L10.rds/.csv,
 ## ffdi_exposure_summary.csv, ffdi_trend_comparison.csv and ffdi_worst_years.csv to <outdir>
 ## (default data).
 
@@ -97,12 +97,10 @@ w$ibra_nearest <- is.na(by_centre[match(w$cell, cells)])   # assigned by nearest
 for (m in c("slope_decade_cffdi", "slope_rel_decade_cffdi", "velocity_km_decade_cffdi", "slope_decade_spring",
             "slope_decade_d25", "persistence_all", "persistence_worst"))
   w[[paste0(m, "_pct")]] <- group_percentile(w[[m]], w$ibra)
-w$fire_candidate <- (w$slope_decade_cffdi_pct <= 0.25 | w$velocity_km_decade_cffdi_pct <= 0.25) &
-  w$persistence_worst_pct >= 0.75
-w$fire_candidate <- w$fire_candidate %in% TRUE
-w$fire_candidate_rel <- (w$slope_rel_decade_cffdi_pct <= 0.25 | w$velocity_km_decade_cffdi_pct <= 0.25) &
-  w$persistence_worst_pct >= 0.75
-w$fire_candidate_rel <- w$fire_candidate_rel %in% TRUE
+flag <- function(trend_pct) ((trend_pct <= 0.25 | w$velocity_km_decade_cffdi_pct <= 0.25) &
+                              w$persistence_worst_pct >= 0.75) %in% TRUE
+w$fire_candidate <- flag(w$slope_rel_decade_cffdi_pct)    # the lead flag
+w$fire_candidate_abs <- flag(w$slope_decade_cffdi_pct)
 w$period <- sprintf("%d-%d", min(years), max(years))
 
 dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
@@ -119,7 +117,7 @@ summ <- do.call(rbind, lapply(split(w, w$ibra), function(x) data.frame(
   d25 = q(x$clim_d25, "%.2f"), d25_trend = q(x$slope_decade_d25, "%.2f"),
   mild_all = q(x$persistence_all, "%.3f"), mild_worst = q(x$persistence_worst, "%.3f"),
   snr_ge2 = sum(abs(x$snr_cffdi) >= 2), candidates = sum(x$fire_candidate),
-  candidates_rel = sum(x$fire_candidate_rel))))
+  candidates_abs = sum(x$fire_candidate_abs))))
 summ <- summ[order(-summ$cells), ]
 print(summ, row.names = FALSE)
 write.csv(summ, file.path(outdir, "ffdi_exposure_summary.csv"), row.names = FALSE)
@@ -136,17 +134,17 @@ cmp <- do.call(rbind, lapply(split(w, w$ibra), function(x) data.frame(
   spearman_trend_rel = round(stats::cor(x$slope_decade_cffdi, x$slope_rel_decade_cffdi, method = "spearman"), 2),
   spearman_persistence_trend = round(stats::cor(x$persistence_worst, x$slope_decade_cffdi, method = "spearman"), 2),
   spearman_persistence_rel_trend = round(stats::cor(x$persistence_worst, x$slope_rel_decade_cffdi, method = "spearman"), 2),
-  candidates = sum(x$fire_candidate), candidates_rel = sum(x$fire_candidate_rel),
-  both = sum(x$fire_candidate & x$fire_candidate_rel), absolute_only = sum(x$fire_candidate & !x$fire_candidate_rel),
-  relative_only = sum(!x$fire_candidate & x$fire_candidate_rel),
-  by_trend = sum(by_trend(x, "slope_decade_cffdi_pct") %in% TRUE),
-  by_rel_trend = sum(by_trend(x, "slope_rel_decade_cffdi_pct") %in% TRUE))))
+  candidates_rel = sum(x$fire_candidate), candidates_abs = sum(x$fire_candidate_abs),
+  both = sum(x$fire_candidate & x$fire_candidate_abs), relative_only = sum(x$fire_candidate & !x$fire_candidate_abs),
+  absolute_only = sum(!x$fire_candidate & x$fire_candidate_abs),
+  by_rel_trend = sum(by_trend(x, "slope_rel_decade_cffdi_pct") %in% TRUE),
+  by_abs_trend = sum(by_trend(x, "slope_decade_cffdi_pct") %in% TRUE))))
 cmp <- cmp[order(-cmp$cells), ]
 cat("\nAbsolute against relative cumulative FFDI trend (r: Pearson within the region):\n")
 print(cmp, row.names = FALSE)
 write.csv(cmp, file.path(outdir, "ffdi_trend_comparison.csv"), row.names = FALSE)
-cat(sprintf("candidates: %d absolute, %d relative, %d both; by trend %d and %d, the rest by velocity only\n",
-            sum(w$fire_candidate), sum(w$fire_candidate_rel), sum(w$fire_candidate & w$fire_candidate_rel),
-            sum(cmp$by_trend), sum(cmp$by_rel_trend)))
+cat(sprintf("candidates: %d (relative trend, the lead flag), %d absolute, %d both; by trend %d and %d, the rest by velocity only\n",
+            sum(w$fire_candidate), sum(w$fire_candidate_abs), sum(w$fire_candidate & w$fire_candidate_abs),
+            sum(cmp$by_rel_trend), sum(cmp$by_abs_trend)))
 cat("\nWorst fire years per IBRA region (region-mean cumulative FFDI per pixel):\n")
 print(stats::aggregate(fire_year ~ ibra, data = worst, FUN = function(y) paste(y, collapse = " ")), row.names = FALSE)
