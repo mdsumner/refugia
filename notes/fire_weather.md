@@ -213,6 +213,9 @@ Walltime 10 min 20 s, about as for xp65 computing the same KBDI (job
 continent as one compressed chunk, 1 x 691 x 886, so a Tasmania read
 decompresses all of it, about 12 GB of files for 1970-2025). "Memory Used"
 16.0 GB in both, mostly that file cache.
+The level 10 sums for fire year 2025 agree: every count (npix, ndays,
+spring_n, n_ge12, n_ge25, n_ge50, n_mild) identical in all 1,092 cells, and
+sum, sumsq and spring_sum within a relative 1.3e-07.
 
 `sources/barra2_probe.py` (BARRA-C2 over public S3, January 2025) gives the
 same values in the container and with a local GDAL master build, but the
