@@ -66,15 +66,33 @@ water_persistence <- function(s, years = 1987:2025, dry = 2017:2019, min_clear =
 #' @param cells character cell tokens
 #' @param polygons path or terra SpatVector of polygons in EPSG:4326
 #' @param field attribute to return
-#' @return character vector, NA for cells outside every polygon
+#' @param nearest_km if above 0, a cell whose centre falls outside every polygon (a coastal
+#'   cell centred over water) takes the nearest polygon within this distance in km, measured
+#'   in an azimuthal equidistant projection centred on those cells
+#' @return character vector, NA for cells outside every polygon (and, with `nearest_km`,
+#'   farther than that from all of them)
 #' @export
-cells_in_polygons <- function(cells, polygons, field) {
+cells_in_polygons <- function(cells, polygons, field, nearest_km = 0) {
   v <- if (inherits(polygons, "SpatVector")) polygons else terra::vect(polygons)
   ctr <- s2::s2_cell_center(s2::as_s2_cell(cells))
   pts <- terra::vect(cbind(s2::s2_x(ctr), s2::s2_y(ctr)), crs = "EPSG:4326")
   e <- terra::extract(v[, field], pts)
   e <- e[!duplicated(e$id.y), ]
-  e[[field]][order(e$id.y)]
+  out <- e[[field]][order(e$id.y)]
+  i <- which(is.na(out))
+  if (nearest_km > 0 && length(i)) {
+    ## planar distance in a projection centred on these cells: terra 1.9.60's lon/lat
+    ## point-to-polygon distance (and nearest()) gave wrong answers for IBRA, e.g. 0.39 km to
+    ## a polygon 170 km away, and s2 rejects the polygons' duplicate vertices
+    xy <- terra::crds(pts[i])
+    aeqd <- sprintf("+proj=aeqd +lon_0=%.6f +lat_0=%.6f +datum=WGS84 +units=m", mean(xy[, 1]), mean(xy[, 2]))
+    dm <- terra::distance(terra::project(pts[i], aeqd), terra::project(v, aeqd)) / 1000
+    dm <- matrix(dm, nrow = length(i))
+    j <- max.col(-dm, ties.method = "first")
+    k <- dm[cbind(seq_along(i), j)] <= nearest_km
+    out[i[k]] <- v[[field]][[1]][j[k]]
+  }
+  out
 }
 
 #' Percentile of a value within groups

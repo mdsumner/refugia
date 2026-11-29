@@ -18,8 +18,9 @@
 ##   persistence_worst  the same in the five worst fire years of the cell's IBRA region (highest
 ##       region-mean cumulative FFDI)
 ##
-## Each is scored as a percentile within the cell's IBRA region (by cell centre; FUR is dropped,
-## as in agcd_exposure.R). A fire-weather candidate is in the favourable quarter of its region
+## Each is scored as a percentile within the cell's IBRA region: by cell centre, or for a coastal
+## cell centred over water the nearest region within 5 km (all are within 4 km); FUR is dropped,
+## as in agcd_exposure.R. A fire-weather candidate is in the favourable quarter of its region
 ## for the cumulative FFDI trend or velocity (lowest) and for worst-years persistence (highest).
 ## Trend and velocity are ranked signed, not as magnitudes (unlike tmax, FFDI trends take both
 ## signs, and an easing trend is favourable). Writes ffdi_exposure_L10.rds/.csv,
@@ -40,8 +41,11 @@ cat(length(files), "fire years", min(years), "to", max(years), ";", length(uniqu
 
 ## IBRA region of each cell, and the region's five worst fire years
 cells <- sort(unique(d$cell))
-ib <- cells_in_polygons(cells, "regions/ibra7/ibra7_regions_pilot.geojson", "REG_CODE_7")
-cat("cells outside IBRA:", sum(is.na(ib)), "; in FUR (dropped):", sum(ib %in% "FUR"), "\n")
+ibra7 <- "regions/ibra7/ibra7_regions_pilot.geojson"
+by_centre <- cells_in_polygons(cells, ibra7, "REG_CODE_7")
+ib <- cells_in_polygons(cells, ibra7, "REG_CODE_7", nearest_km = 5)
+cat("cells centred over water:", sum(is.na(by_centre)), "; given the nearest region:", sum(is.na(by_centre) & !is.na(ib)),
+    "; outside IBRA:", sum(is.na(ib)), "; in FUR (dropped):", sum(ib %in% "FUR"), "\n")
 keep <- cells[!is.na(ib) & ib != "FUR"]
 d$ibra <- ib[match(d$cell, cells)]
 d <- d[d$cell %in% keep, ]
@@ -74,6 +78,7 @@ w$persistence_worst <- persistence_from_counts(S(d$n_mild, d$worst), S(d$ndays, 
 
 ctr <- s2::s2_cell_center(s2::as_s2_cell(w$cell)); w$lon <- s2::s2_x(ctr); w$lat <- s2::s2_y(ctr)
 w$ibra <- ib[match(w$cell, cells)]
+w$ibra_nearest <- is.na(by_centre[match(w$cell, cells)])   # assigned by nearest region
 for (m in c("slope_decade_cffdi", "velocity_km_decade_cffdi", "slope_decade_spring", "slope_decade_d25",
             "persistence_all", "persistence_worst"))
   w[[paste0(m, "_pct")]] <- group_percentile(w[[m]], w$ibra)

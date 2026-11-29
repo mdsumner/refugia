@@ -113,7 +113,7 @@ key(red, tl, "FFDI summed over the fire year (July to June), change per decade")
 key(blue, pl, "Fraction of days (pixel-days) below 12, the old High threshold")
 key(c(cand, land, unscored), c("candidate", "scored, not a candidate", "not scored"), "IBRA 7 regions outlined and labelled")
 mtext(paste("S2 level 10 cells (about 8 km); McArthur FFDI (Mk5) from BARRA-C2 and AGCD v1-0-4, daily.",
-            "Palest grey: land cells not scored (centre outside IBRA, or Furneaux). EPSG:3577."),
+            "Palest grey: land cells not scored (Furneaux). EPSG:3577."),
       side = 1, outer = TRUE, line = 0.5, cex = 0.55, col = muted, adj = 0.01)
 invisible(dev.off())
 cat("wrote", of, "\n")
