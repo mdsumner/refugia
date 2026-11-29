@@ -198,6 +198,22 @@ copies gives files identical to those from xclim 0.61.1, KBDI included
 variable). The 1980-2025 files on Gadi came from xp65 (0.61.1); they are not
 rerun.
 
+On Gadi (job 185504961, fire year 2025 with KBDI from 1970, container): the
+same summary as the xp65 run (FFDI median 2.5, 99th percentile 15.0, maximum
+43.3; 1,092 cells, mean 3.43). `gadi/ffdi_compare.py` against the xp65 files:
+same missing pattern everywhere; largest differences 7.6e-06 for FFDI (about
+one float32 step at FFDI 40), 3.3e-06 for the drought factor and 4.8e-05 for
+KBDI in the fire-year file, 6.2e-04 for the drought factor and 7.3e-04 mm for
+the annual-mean rain (about 1,000 mm) in the 1970-2025 cache; rain and Tmax
+identical. Locally, where only xclim changed, the difference is 0, so this is
+the rest of the stack (numpy, scipy 1.17.1 against 1.18.1, numbagg in the
+container), rounding float32 sums and interpolation differently, not xclim.
+Walltime 10 min 20 s, about as for xp65 computing the same KBDI (job
+185350539: 6.5 min to read AGCD in both; AGCD stores each day of the whole
+continent as one compressed chunk, 1 x 691 x 886, so a Tasmania read
+decompresses all of it, about 12 GB of files for 1970-2025). "Memory Used"
+16.0 GB in both, mostly that file cache.
+
 `sources/barra2_probe.py` (BARRA-C2 over public S3, January 2025) gives the
 same values in the container and with a local GDAL master build, but the
 container is about 5 times faster: 29 s against 141 s for the probe, 21 s
