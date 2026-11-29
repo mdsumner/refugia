@@ -277,9 +277,12 @@ Regions by cell centre; the 83 coastal cells centred over water take the nearest
 (`cells_in_polygons(nearest_km = 5)`; all within 3.7 km, median 0.8 km): 61 go to KIN, TSE,
 TSR and TWE and are scored (column `ibra_nearest`), 22 go to Furneaux. Furneaux (97 cells) is
 dropped as in `agcd_exposure.R`. 995 of 1,092 cells are scored. Distances are planar, in an
-azimuthal equidistant projection centred on those cells: terra 1.9.60's lon/lat
-point-to-polygon `distance()` (and `nearest()`) gave wrong answers on the IBRA polygons, for
-example 0.39 km to TSE from a cell among the Furneaux islands about 170 km from it.
+azimuthal equidistant projection centred on those cells. terra 1.9.60's `distance()` from
+points to lines or polygons, with its default `method = "haversine"` (or `"cosine"`), measures
+a zero-length edge (a repeated vertex, which the IBRA TSE polygon has) as the distance to the
+meridian through it: 0.39 km to TSE from a cell among the Furneaux islands about 170 km away.
+`method = "geo"` is right. (`nearest()` measures to polygon centroids unless
+`centroids = FALSE`, which is why it looked wrong too.)
 
 | IBRA | cells | cumulative FFDI a year | trend per decade | snr | cells snr >= 2 | days >= 25 a year | mild share, worst years | candidates |
 |---|---|---|---|---|---|---|---|---|
