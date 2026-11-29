@@ -2,6 +2,15 @@
 
 Literature and protected-area comparison tables, one per pilot.
 
+## Fire weather (Tasmania, set up 2026-11-29)
+
+- `checks/ffdi_cems.py <ffdi_025.nc> <cems_dir> <out_stem>`: KBDI, drought factor and
+  FFDI against Copernicus CEMS (`sources/cems_fire.py` downloads it).
+- `checks/ffdi_barra_r2.R [c2_dir] [r2_dir]`: the scoring with BARRA-R2 weather against
+  BARRA-C2.
+
+Both are described in `notes/fire_weather.md`, "Checks: BARRA-R2 and CEMS".
+
 ## ASPAs (Antarctic land and sea, 2026-11-20)
 
 `Rscript checks/aspa_overlap.R <ASPAs_polygons_v5_2024.shp> <refugia_dir> <outdir>`

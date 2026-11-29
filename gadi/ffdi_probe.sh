@@ -3,7 +3,9 @@
 ##
 ##   bash gadi/ffdi_probe.sh
 ##
-## Prints: project memberships; BARRA-C2 version folders and first/last monthly files for the
+## For the BARRA-R2 check: BARRA_DIR=<the BARRA-R2 v1 folder> bash gadi/ffdi_probe.sh
+##
+## Prints: project memberships; BARRA-C2 (or BARRA_DIR's) version folders and first/last monthly files for the
 ## three inputs and the land fraction (fx/sftlf); AGCD precip and tmax first/last years; and
 ## which python (the GDAL container, or NCI xp65 analysis3) imports xclim, xarray, netCDF4, scipy;
 ## whether R in the container loads terra, s2 and the refugia functions; and a verdict per stage.
@@ -12,6 +14,7 @@ cd "$(dirname "$0")/.."   # repo root, as ffdi.pbs runs
 AGCD_DIR=${AGCD_DIR:-/g/data/zv2/agcd/v1-0-4}
 BARRA_DIR=${BARRA_DIR:-/g/data/ob53/BARRA2/output/reanalysis/AUST-04/BOM/ERA5/historical/hres/BARRA-C2/v1}
 SIF=${SIF:-/g/data/jk72/$USER/sif_lib/gdal-r-python-extras_latest.sif}
+NAME=$(basename "$(dirname "$BARRA_DIR")")   # BARRA-C2, or BARRA-R2 for the check
 echo "# ffdi probe $(date -Is) $(hostname) ${USER:-?}"
 echo "## projects: $(id -nG | tr ' ' '\n' | grep -E '^(gv90|jk72|zv2|ob53|xp65)$' | tr '\n' ' ')(need gv90 jk72 zv2 ob53; xp65 only for -v PYENV=xp65)"
 for leaf in day/tasmax day/sfcWindmax 1hr/hurs fx/sftlf; do
@@ -21,9 +24,9 @@ for leaf in day/tasmax day/sfcWindmax 1hr/hurs fx/sftlf; do
     first=$(ls "$v" | head -1); last=$(ls "$v" | tail -1)
     span="$(echo "$first" | grep -oE '[0-9]{6}-' | tr -d -) .. $(echo "$last" | grep -oE '[0-9]{6}-' | tr -d -)"
     [ "$span" = " .. " ] && span=$first   # fx files carry no dates
-    printf '## BARRA-C2 %-15s %s: %s files, %s\n' "$leaf" "$(basename "$v")" "$(ls "$v" | wc -l)" "$span"
+    printf '## %s %-15s %s: %s files, %s\n' "$NAME" "$leaf" "$(basename "$v")" "$(ls "$v" | wc -l)" "$span"
   else
-    echo "## BARRA-C2 $leaf: not visible at $d (join ob53, and check the path)"
+    echo "## $NAME $leaf: not visible at $d (join ob53, and check the path)"
   fi
 done
 for p in precip/total tmax/mean; do

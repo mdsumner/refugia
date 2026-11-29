@@ -18,12 +18,26 @@
 ##   finished fire years, so rerun the same qsub after a walltime stop. One-year test:
 ##   -l walltime=01:00:00 -v FIRST=2025,LAST=2025 (same LAST, so the full run reuses its KBDI).
 ##
+## Checks (notes/fire_weather.md, "Checks"): every run also writes $OUTDIR/ffdi_025.nc, daily KBDI,
+## drought factor and FFDI on the 0.25 degree grid of Copernicus CEMS (gadi/ffdi_grid025.py, about
+## 50 MB). For BARRA-R2 weather in place of BARRA-C2, against the main run:
+##
+##   qsub -P gv90 -l storage=gdata/zv2+gdata/ob53+gdata/jk72 -v BARRA_DIR=$R2,OUTDIR=/g/data/jk72/$USER/refugia/ffdi_r2,PAIR_WITH=/g/data/jk72/$USER/refugia/ffdi gadi/ffdi.pbs
+##
+## with R2=/g/data/ob53/BARRA2/output/reanalysis/AUS-11/BOM/ERA5/historical/hres/BARRA-R2/v1.
+## The land mask stays BARRA-C2's (LAND_DIR), so both cover the same pixels; with PAIR_WITH the
+## run reuses that run's KBDI and drought factor (a link, so differences are the weather alone)
+## and finishes with gadi/ffdi_pair.py, writing $OUTDIR/pair.csv and pair.nc.
+##
 ## PYENV=sif (default) uses python3 in the GDAL container (xclim since 2026-11-27); PYENV=xp65
 ## uses NCI's shared analysis3 conda environment instead (add +gdata/xp65 to storage). The two
 ## give identical output (gadi/ffdi_compare.py); the probe says which are ready.
 set -eo pipefail
 AGCD_DIR=${AGCD_DIR:-/g/data/zv2/agcd/v1-0-4}
-BARRA_DIR=${BARRA_DIR:-/g/data/ob53/BARRA2/output/reanalysis/AUST-04/BOM/ERA5/historical/hres/BARRA-C2/v1}
+C2_DIR=/g/data/ob53/BARRA2/output/reanalysis/AUST-04/BOM/ERA5/historical/hres/BARRA-C2/v1
+BARRA_DIR=${BARRA_DIR:-$C2_DIR}
+LAND_DIR=${LAND_DIR:-$C2_DIR}
+PAIR_WITH=${PAIR_WITH:-}
 OUTDIR=${OUTDIR:-/g/data/jk72/$USER/refugia/ffdi}
 FIRST=${FIRST:-1980}; LAST=${LAST:-2025}; SPINUP=${SPINUP:-1970}
 PYENV=${PYENV:-sif}
@@ -33,8 +47,14 @@ module load singularity
 [ -f "$SIF" ] || { echo "no image at $SIF" >&2; exit 1; }
 # only the container's own R and python libraries, not ~/R or ~/.local
 export SINGULARITYENV_R_LIBS_USER=/nonexistent SINGULARITYENV_R_LIBS= SINGULARITYENV_PYTHONNOUSERSITE=1
+export FFDI_LAND_DIR=$LAND_DIR SINGULARITYENV_FFDI_LAND_DIR=$LAND_DIR
+if [ -n "$PAIR_WITH" ]; then   # share the reference run's drought factor
+  k="$PAIR_WITH/daily/kbdi_df_${SPINUP}_${LAST}.nc"
+  [ -f "$k" ] || { echo "PAIR_WITH has no $k" >&2; exit 1; }
+  [ -e "$OUTDIR/daily/$(basename "$k")" ] || ln -s "$k" "$OUTDIR/daily/"
+fi
 
-echo "stage 1 $(date -Is): fire years $FIRST-$LAST, KBDI spin-up from $SPINUP, PYENV=$PYENV"
+echo "stage 1 $(date -Is): fire years $FIRST-$LAST, KBDI spin-up from $SPINUP, PYENV=$PYENV, weather $BARRA_DIR, land $LAND_DIR"
 if [ "$PYENV" = xp65 ]; then
   module use /g/data/xp65/public/modules
   module load conda/analysis3
@@ -46,4 +66,7 @@ fi
 
 echo "stage 2 $(date -Is): cell sums"
 singularity exec -B /g/data "$SIF" Rscript gadi/ffdi_sums.R "$OUTDIR/daily" "$OUTDIR/L10" 10
+echo "stage 3 $(date -Is): checks"
+singularity exec -B /g/data "$SIF" python3 gadi/ffdi_grid025.py "$OUTDIR/daily" "$OUTDIR/ffdi_025.nc"
+[ -z "$PAIR_WITH" ] || singularity exec -B /g/data "$SIF" python3 gadi/ffdi_pair.py "$PAIR_WITH/daily" "$OUTDIR/daily" "$OUTDIR/pair"
 echo "done $(date -Is): $(ls "$OUTDIR/daily"/ffdi_fy*.nc | wc -l) fire years, $(ls "$OUTDIR/L10" | wc -l) cell-sum files in $OUTDIR"
