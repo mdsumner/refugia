@@ -10,6 +10,10 @@
 ##      year-to-year sd outlined
 ##   2. share of days below FFDI 12 in the IBRA region's five worst fire years
 ##   3. fire-weather candidates, with the kunanyi test site
+## and <outdir>/fig_ffdi_tasmania_relative.png, two panels:
+##   1. trend in cumulative FFDI as a share of the cell's climatology, % per decade
+##   2. candidates by the absolute trend (fire_candidate) against the relative one
+##      (fire_candidate_rel): both, absolute only, relative only
 ## Each panel has IBRA 7 region outlines, a 100 km scale bar and a true-north arrow.
 
 Sys.setenv(PROJ_NETWORK = "OFF")
@@ -117,3 +121,33 @@ mtext(paste("S2 level 10 cells (about 8 km); McArthur FFDI (Mk5) from BARRA-C2 a
       side = 1, outer = TRUE, line = 0.5, cex = 0.55, col = muted, adj = 0.01)
 invisible(dev.off())
 cat("wrote", of, "\n")
+
+## relative trend, and the two candidate sets
+abs_c <- "#f47230"; rel_c <- "#00b894"   # categorical slots 2 and 3; validated all-pairs with cand
+rb <- c(0, 3, 4, 5, 6, 8, Inf)
+rl <- c("< 3", "3-4", "4-5", "5-6", "6-8", ">= 8")
+stopifnot(all(w$slope_rel_decade_cffdi > 0))
+both <- w$fire_candidate & w$fire_candidate_rel
+ao <- w$fire_candidate & !w$fire_candidate_rel
+ro <- !w$fire_candidate & w$fire_candidate_rel
+cmp_col <- ifelse(both, cand, ifelse(ao, abs_c, ifelse(ro, rel_c, land)))
+of2 <- file.path(outdir, "fig_ffdi_tasmania_relative.png")
+png(of2, width = 2050, height = 1420, res = 220)
+layout(matrix(c(1, 2, 3, 4), 2, 2, byrow = TRUE), heights = c(1, 0.17))
+par(bg = bg, mar = c(0.6, 0.8, 2.6, 0.8), oma = c(1.6, 0.2, 0.2, 0.2))
+map_panel(red[cut(w$slope_rel_decade_cffdi, rb, labels = FALSE, right = FALSE)],
+          "Trend in cumulative FFDI relative to climatology, 1980-2025",
+          sprintf("Per decade, as a share of the cell's mean fire year (median %.1f%%)", stats::median(w$slope_rel_decade_cffdi)))
+map_panel(cmp_col, "Fire-weather candidates, absolute or relative trend, 1980-2025",
+          sprintf("%d both, %d by the absolute trend only, %d by the relative trend only", sum(both), sum(ao), sum(ro)),
+          codes = TRUE)
+points(site[1], site[2], pch = 21, cex = 1.6, lwd = 1.4, col = ink, bg = NA)
+halo(site[1], site[2], "kunanyi test site", pos = 4, cex = 0.62, offset = 0.7)
+key(red, rl, "Change per decade, % of the cell's mean cumulative FFDI (FFDI summed July to June)")
+key(c(cand, abs_c, rel_c, land, unscored), c("both", "absolute only", "relative only", "neither", "not scored"),
+    "Candidate by trend (absolute or relative) or velocity, and mild worst years")
+mtext(paste("S2 level 10 cells (about 8 km); McArthur FFDI (Mk5) from BARRA-C2 and AGCD v1-0-4, daily.",
+            "IBRA 7 regions outlined. EPSG:3577."),
+      side = 1, outer = TRUE, line = 0.5, cex = 0.55, col = muted, adj = 0.01)
+invisible(dev.off())
+cat("wrote", of2, "\n")

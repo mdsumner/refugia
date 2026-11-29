@@ -320,17 +320,69 @@ Caveats for reading the candidates:
 - Within a region, worst-years persistence follows the climatology (r = -0.94 in TSE), so
   the flag picks largely the region's mildest cells that are also warming least: the
   intended reading, but read it beside `clim_cffdi`.
-- Absolute trends grow with the climatology (r = 0.25 in TSE). Ranked as a share of the
-  climatology instead, the TSE trend percentiles agree at Spearman 0.74; a relative-trend
-  variant would move some candidates.
+- Absolute trends grow with the climatology (r = 0.19 in TWE and 0.25 in TSE, 0.59 to 0.84
+  in the other regions), so ranked absolute the trend arm partly repeats the persistence arm:
+  see "Relative-trend variant" below.
 - Velocity is missing for 19 small island cells (fewer than two neighbours).
 - Level 10 cells hold 1 to 4 AGCD pixels (5 km): regional fire weather, as in "Scale".
 
 Not yet in the shared schema (`pilots/export_cells.R`): its other inputs are not on this
 machine, so the fire block waits until it can be run end to end.
 
+## Relative-trend variant (2026-11-29)
+
+The same flag with the cumulative FFDI trend as a share of the cell's own climatology
+(`slope_rel_decade_cffdi`, % a decade; flag `fire_candidate_rel`, beside the unchanged
+`fire_candidate`). The signal-to-noise ratio does not change (a constant per cell). Velocity
+is not re-ranked: the relative trend over the gradient of log climatology is the same quantity
+to first order, and computed that way it is the absolute velocity again (ratio median 0.996,
+10th to 90th percentile 0.910 to 1.097; Spearman 0.995). `ffdi_exposure.R` also writes
+`data/ffdi_trend_comparison.csv`; `ffdi_map.R` also draws
+`data/results/fig_ffdi_tasmania_relative.png` (the relative trend, and where the two flags differ).
+
+| IBRA | cells | r, climatology and trend | r, climatology and relative trend | rank r, mild share and trend | rank r, mild share and relative trend | candidates | relative | both | absolute only | relative only |
+|---|---|---|---|---|---|---|---|---|---|---|
+| TWE | 241 | 0.19 | -0.13 | -0.17 | -0.09 | 28 (19) | 26 (15) | 26 | 2 | 0 |
+| TSE | 175 | 0.25 | -0.46 | -0.03 | 0.58 | 14 (10) | 8 (2) | 8 | 6 | 0 |
+| TSR | 121 | 0.83 | 0.40 | -0.49 | -0.06 | 12 (11) | 3 (0) | 3 | 9 | 0 |
+| TCH | 114 | 0.77 | -0.07 | -0.84 | -0.12 | 19 (17) | 8 (6) | 8 | 11 | 0 |
+| BEL | 99 | 0.74 | 0.56 | -0.90 | -0.78 | 21 (20) | 19 (18) | 19 | 2 | 0 |
+| TNS | 96 | 0.79 | -0.22 | -0.88 | 0.11 | 17 (16) | 7 (2) | 7 | 10 | 0 |
+| KIN | 83 | 0.84 | 0.55 | -0.79 | -0.63 | 10 (9) | 10 (9) | 9 | 1 | 1 |
+| TNM | 66 | 0.59 | 0.10 | -0.58 | -0.22 | 13 (13) | 11 (9) | 11 | 2 | 0 |
+
+r: Pearson correlation within the region, of the climatology (mean cumulative FFDI a fire
+year) with each trend. Rank r: Spearman correlation of the worst-years mild share with each
+trend; strongly negative means a low trend and a high mild share go together, so the two arms
+of the flag pick the same cells. Candidates in brackets: those that pass on the trend arm (the
+rest pass on velocity alone).
+
+- Relative trends are 1.6% to 10.9% a decade (median 4.9%): highest along the south-east and
+  east coasts and in the far south (TSE median 6.8%), lowest in the north-east and parts of
+  the west.
+- 92 candidates against 134: 91 in both, 43 absolute only and 1 relative only (`aa7c31`, a
+  coastal KIN cell placed by nearest region, near the cut-off either way: trend percentile
+  0.26 absolute, 0.21 relative).
+- The 43 absolute-only cells are among the mildest of their regions (median climatology
+  percentile 0.08 within the region), and their relative trends are middling (median
+  percentile 0.43): their low absolute trend mostly restates their low climatology, which the
+  persistence arm already rewards.
+- Ranked absolute, the two arms pick the same mild cells: rank r -0.79 to -0.90 in KIN, TCH,
+  TNS and BEL. Ranked relative, that link is near zero in TCH, TNS, TSR and TWE and reverses
+  in TSE (+0.58: TSE's mildest cells have its highest relative trends). So few cells pass both
+  on trend: 61 relative (115 absolute), none in TSR and two each in TSE and TNS; 31 more pass
+  on velocity.
+- BEL and KIN barely change: there the relative trend still rises with the climatology (r 0.56
+  and 0.55), so it still ranks the mild cells low.
+- The kunanyi test cell (`aa6e77`) is a candidate either way: relative trend 5.0% a decade,
+  percentile 0.17 in TSE (0.009 absolute). It and its neighbour to the north (`aa6e73`) are
+  TSE's only candidates on the relative trend; the other six pass on velocity.
+
 ## Open decisions
 
+- Which trend the fire flag ranks (2026-11-29): absolute (`fire_candidate`, 134 cells) or as a
+  share of the climatology (`fire_candidate_rel`, 92). Proposed: relative, because the
+  absolute ranking mostly counts mildness twice; keep both columns in the export.
 - Decided 2026-11-26: AGCD rain (and Tmax) for KBDI and the drought factor;
   run on Gadi (`gadi/ffdi_probe.sh`, `gadi/ffdi.pbs`, see `gadi/README.md`).
 - Whether an hourly FFDI for the kunanyi test site alone (exact
