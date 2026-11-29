@@ -115,6 +115,8 @@ Road).
    station set (Mendeley Data `xf5bv3hcvw`, 1973-2017, CC BY 4.0).
 3. BARRA-R2 (12 km) against BARRA-C2 for the same years.
 
+Set up 2026-11-29 for 2 and 3 (see "Checks: BARRA-R2 and CEMS"); Harris and Lucas not yet.
+
 ## Access probe (2026-11-26, checked)
 
 `sources/barra2_probe.py`, from a cloud session against public S3:
@@ -386,7 +388,58 @@ rest pass on velocity alone).
   percentile 0.17 in TSE (0.009 absolute). It and its neighbour to the north (`aa6e73`) are
   TSE's only candidates on the relative trend; the other six pass on velocity.
 
-## Open decisions
+## Checks: BARRA-R2 and CEMS (2026-11-29, set up)
+
+Both are in `gadi/ffdi.pbs`, as `gadi/README.md` says. Every run now also writes
+`ffdi_025.nc`: daily KBDI, drought factor and FFDI as means over the AGCD land pixels in each
+0.25 degree cell (`gadi/ffdi_grid025.py`; each cell holds exactly 5 x 5 pixels; 158 cells have
+land, 119 at least half). A run with `PAIR_WITH` and `BARRA_DIR` set to BARRA-R2 reuses the main
+run's KBDI and drought factor (linked), keeps BARRA-C2's land mask (`FFDI_LAND_DIR`), and ends
+with `gadi/ffdi_pair.py`: per fire year and variable, the means, the mean and sd of R2 - C2, the
+daily correlation and FFDI days >= 12 and 25 in each and in both (`pair.csv`), and per-pixel
+means and the daily FFDI correlation (`pair.nc`). `ffdi_daily.py` now finds its inputs by
+pattern, so the same code reads BARRA-R2 (`AUS-11`); its interpolation margin is 0.25 degrees
+(one BARRA-R2 grid step outside the box).
+
+Tested here on the fire year 2025 (July 2024 to June 2025), with Tasmania copies of BARRA-R2
+from the public bucket (`bom-opendata-climate`, `AUS-11`, version `v20250528`, land fraction
+`v20231001`):
+
+- BARRA-C2 with the changed code against the earlier test output: identical (largest
+  difference 0 in every variable).
+- BARRA-R2 against BARRA-C2, 1,082,225 pixel-days: FFDI mean 3.56 against 3.43 (+4%), daily
+  correlation 0.95; Tmax +0.2 C (r 0.98), minimum RH +0.2% (r 0.93), maximum wind +1.6 km/h
+  (r 0.86); the drought factor identical, as designed. Pixel-days >= 12: 32,431 against 27,199,
+  21,077 in both; >= 25: 941 against 840, 471 in both. Per pixel the mean FFDI differs by
+  -8.6% to +16.8% (10th to 90th percentile, median +4.7%), daily correlation median 0.96
+  (lowest 0.71). The largest R2 excess is in the Furneaux Group (148.10 E, 40.35 S), the largest
+  deficit on the east coast near Swansea (148.05 E, 42.10 S).
+- kunanyi test pixel: FFDI 3.82 (R2) against 3.65 (C2); R2's 12 km grid gives weaker
+  maximum wind (19.4 against 24.4 km/h) and a warmer Tmax (16.1 against 14.5 C) there, as
+  expected where the mountain is smoothed out.
+- Level 10 sums of the R2 run: the same 1,092 cells, npix and ndays; cumulative FFDI per
+  pixel 1,301 against 1,253, cell correlation 0.955.
+- 0.25 degree grid: three cells (inland, west, a coastal cell with 11 land pixels) recomputed
+  by hand match; 2,965 land pixels in all.
+
+CEMS (`cems-fire-historical-v1`, GEFF on ERA5, CC BY 4.0) has `keetch_byram_drought_index`,
+`drought_factor` and `fire_danger_index` (McArthur Mark 5), reanalysis, consolidated, system
+4.1, 1940 to 2026, at 0.25/0.25 with an area subset. The service allows 3,720 fields a request,
+so `sources/cems_fire.py` asks for one calendar year at a time (1,098 fields). It needs an EWDS
+account, the dataset's licence accepted and the personal access token (`EWDS_KEY`); not yet run.
+`checks/ffdi_cems.py` finds the CEMS variables by long name, aligns the grids and days, and
+reports bias, daily correlation (pooled and per cell), the day offset that best aligns the
+Tasmania-mean series, the correlation of the monthly climatology and of fire-year means, and
+per-cell cumulative FFDI and its trend in each. Tested on a fake CEMS file made from our own
+2025 values (scaled, noisy and one day late): it recovered the scaling and the one-day offset.
+CEMS's daily time convention is to be read from the real files.
+
+`checks/ffdi_barra_r2.R` compares the scoring: run `pilots/australia/ffdi_exposure.R` on the
+BARRA-R2 cell sums, then per IBRA region the R2/C2 ratios of climatology and trend, the
+correlation of climatology and trends across cells, Spearman of the percentiles the flag uses,
+worst years in common, and the candidates in each and in both. Tested on a fake R2 set (C2
+sums times 1.04 with noise): it recovered the ratio.
+
 
 - Decided 2026-11-29: the fire flag ranks the trend as a share of the climatology
   (`fire_candidate`, 92 cells), because the absolute ranking mostly counts mildness twice;

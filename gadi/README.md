@@ -58,6 +58,22 @@ all; keep on Gadi) and `.../ffdi/L10/ffdi_tasmania_fy<YYYY>_L10.rds` (small; bri
 Both stages skip finished fire years, so rerun the same `qsub` after a
 walltime stop.
 
+Checks (2026-11-29). Every run also writes `ffdi_025.nc` (daily KBDI, drought factor
+and FFDI on the 0.25 degree CEMS grid, about 50 MB), so after `git pull` rerunning the
+main job adds it in a few minutes (stages 1 and 2 skip). The BARRA-R2 check runs the same
+job on 12 km weather, with the main run's drought factor and land pixels:
+
+    R2=/g/data/ob53/BARRA2/output/reanalysis/AUS-11/BOM/ERA5/historical/hres/BARRA-R2/v1
+    BARRA_DIR=$R2 bash gadi/ffdi_probe.sh      # the BARRA-R2 files are there
+    qsub -P gv90 -l storage=gdata/zv2+gdata/ob53+gdata/jk72 gadi/ffdi.pbs
+    qsub -P gv90 -l storage=gdata/zv2+gdata/ob53+gdata/jk72 \
+      -v BARRA_DIR=$R2,OUTDIR=/g/data/jk72/$USER/refugia/ffdi_r2,PAIR_WITH=/g/data/jk72/$USER/refugia/ffdi \
+      gadi/ffdi.pbs
+
+Bring back `ffdi/ffdi_025.nc` to `data/`, and from `ffdi_r2/` the `L10/` folder to
+`data/ffdi_L10_r2/` and `pair.csv`, `pair.nc` to `data/ffdi_r2/`. Then
+`checks/ffdi_barra_r2.R` and, with the CEMS download, `checks/ffdi_cems.py`.
+
 ## Sea ice (trend.ice)
 
     qsub -P gv90 -l storage=gdata/jk72 gadi/ice_sums.pbs

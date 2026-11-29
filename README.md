@@ -105,7 +105,7 @@ Daily McArthur FFDI from xclim (as the Australian Climate Service), per cell and
 - [x] daily FFDI per pixel (BARRA-C2 Tmax, max wind, min RH from hourly; bilinear to AGCD r005), fire years 1980-2025, on Gadi (2026-11-27; kept on Gadi, `/g/data/jk72/<user>/refugia/ffdi/daily/`)
 - [x] per-cell, per-fire-year sums at level 10: ndays, sum, sumsq, spring sum, days >= 12, 25, 50, mild days (46 rds, 1,092 cells each; `data/ffdi_L10/`, not in git)
 - [ ] gate: cell-sum cumulative FFDI equals a direct per-pixel computation (passed on the local 2025 test; repeat on the Gadi daily files)
-- [ ] checks: KBDI and drought factor against CEMS `cems-fire-historical-v1`; seasonal FFDI against Harris and Lucas stations; BARRA-R2 against BARRA-C2
+- [ ] checks: KBDI and drought factor against CEMS `cems-fire-historical-v1`; seasonal FFDI against Harris and Lucas stations; BARRA-R2 against BARRA-C2 (2026-11-29: BARRA-R2 and CEMS set up and tested on one fire year; the BARRA-R2 run on Gadi and the CEMS download to do)
 - [x] trend, signal-to-noise, velocity and persistence (overall and in the five worst fire years), scored within IBRA (`pilots/australia/ffdi_exposure.R`, map `pilots/australia/ffdi_map.R`; 2026-11-29, 92 candidates of 995 cells with the trend ranked relative to climatology, the lead flag; 134 with the absolute trend, 91 shared; coastal cells by nearest region)
 - [ ] fire-weather candidates into the shared schema (`pilots/export_cells.R`)
 - [ ] projections: `kj66` AUST-05i BARPA-R and CCAM, SSP1-2.6 and SSP3-7.0, same code; `toe` added to the metric vocabulary
