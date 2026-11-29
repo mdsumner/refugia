@@ -81,9 +81,10 @@ cells_in_polygons <- function(cells, polygons, field, nearest_km = 0) {
   out <- e[[field]][order(e$id.y)]
   i <- which(is.na(out))
   if (nearest_km > 0 && length(i)) {
-    ## planar distance in a projection centred on these cells: terra 1.9.60's lon/lat
-    ## point-to-polygon distance (and nearest()) gave wrong answers for IBRA, e.g. 0.39 km to
-    ## a polygon 170 km away, and s2 rejects the polygons' duplicate vertices
+    ## planar distance in a projection centred on these cells. terra 1.9.60's default lon/lat
+    ## method ("haversine", also "cosine") measures a zero-length edge (a repeated vertex, which
+    ## IBRA has) as if it ran along the meridian: 0.39 km to TSE from a cell 170 km away.
+    ## method = "geo" is right; s2 rejects the repeated vertices.
     xy <- terra::crds(pts[i])
     aeqd <- sprintf("+proj=aeqd +lon_0=%.6f +lat_0=%.6f +datum=WGS84 +units=m", mean(xy[, 1]), mean(xy[, 2]))
     dm <- terra::distance(terra::project(pts[i], aeqd), terra::project(v, aeqd)) / 1000
