@@ -262,6 +262,65 @@ days per decade (0.6) for days >= 12 per pixel; kunanyi test cell +0.14 (0.06) a
 worst fire years by days >= 12 are 2003, 2008, 2007, 2001, 2016, 2019 and 2013; the mildest
 2011, 1986, 1985 and 1987.
 
+## IBRA scoring (2026-11-29)
+
+`Rscript pilots/australia/ffdi_exposure.R data/ffdi_L10 data` (10 s) scores the 46 fire years
+of level 10 sums; `pilots/australia/ffdi_map.R data` draws `data/results/fig_ffdi_tasmania.png`.
+Values are per land pixel and fire year: cumulative FFDI is the sum of daily FFDI over the
+fire year, days >= 25 a count. Trends are OLS per decade over 1980-2025 from the sums
+(`cell_trends()`; equal to `lm()` to the last digit on three cells checked); snr is the total
+change over the 45 years divided by the residual sd. Percentiles are within IBRA regions by
+cell centre. Candidate: lowest quarter of the region for the cumulative FFDI trend or its
+velocity, and top quarter for the share of mild days (FFDI < 12) in the region's five worst
+fire years. 934 cells scored; 83 whose centre falls outside the IBRA polygons (coast) and 75
+in Furneaux are not.
+
+| IBRA | cells | cumulative FFDI a year | trend per decade | snr | cells snr >= 2 | days >= 25 a year | mild share, worst years | candidates |
+|---|---|---|---|---|---|---|---|---|
+| TWE | 226 | 673 [598, 747] | 32 [21, 43] | 1.22 [0.86, 1.73] | 5 | 0.11 [0.00, 0.37] | 0.984 [0.976, 0.992] | 25 |
+| TSE | 157 | 1539 [1177, 1876] | 97 [72, 134] | 1.54 [1.05, 2.25] | 23 | 1.76 [0.47, 4.07] | 0.898 [0.838, 0.955] | 11 |
+| TCH | 114 | 644 [520, 1061] | 34 [20, 51] | 1.25 [0.93, 1.58] | 0 | 0.00 [0.00, 0.10] | 0.987 [0.949, 0.996] | 19 |
+| TSR | 114 | 872 [673, 1185] | 44 [32, 81] | 1.43 [1.13, 2.09] | 15 | 0.18 [0.06, 0.91] | 0.970 [0.938, 0.986] | 14 |
+| BEL | 99 | 1161 [876, 1362] | 52 [21, 93] | 1.14 [0.65, 1.64] | 2 | 0.14 [0.02, 0.72] | 0.957 [0.925, 0.989] | 21 |
+| TNS | 96 | 994 [738, 1277] | 40 [33, 59] | 1.09 [0.94, 1.26] | 0 | 0.03 [0.00, 0.28] | 0.974 [0.939, 0.991] | 17 |
+| TNM | 66 | 1812 [1382, 2044] | 74 [44, 100] | 1.02 [0.79, 1.28] | 0 | 1.83 [0.40, 3.73] | 0.827 [0.791, 0.911] | 13 |
+| KIN | 62 | 955 [845, 1159] | 46 [35, 73] | 1.39 [1.08, 1.63] | 0 | 0.04 [0.00, 1.16] | 0.981 [0.960, 0.990] | 9 |
+
+Median [10th, 90th percentile] over the region's cells. The five worst fire years (highest
+region-mean cumulative FFDI) are 2007, 2008, 2016 and 2019 in most regions, with 1998, 2000,
+2001, 2003, 2013, 2018, 2022, 2024 and 2025 filling the rest (`data/ffdi_worst_years.csv`).
+
+- Fire weather has risen in every cell: cumulative FFDI +13 to +167 a decade (median 43),
+  most in the south-east (TSE median 97) and Midlands (TNM 74), least in the west and the
+  Central Highlands (TWE 32, TCH 34). As a share of each cell's climatology the regions are
+  closer: 4.1% a decade (TNM) to 6.7% (TSE), 4.9% overall.
+- The trend has not emerged from year-to-year noise in most places: median snr 1.25, and
+  45 of 934 cells reach 2, nearly all in TSE (23) and TSR (15), along the south-east coast.
+- 129 candidates (114 by trend, 15 by velocity only), 9 to 25 a region by construction:
+  clusters in the north-west and the west-central highlands, on the Ben Lomond plateau
+  (BEL) and in the far south (TSR). In TSE: four cells on kunanyi and its foothills, three on
+  the Tasman Peninsula, and four in the Eastern Tiers and on the east coast.
+- The kunanyi test cell (`aa6e77`, TSE, 4 land pixels) is a candidate: cumulative FFDI 1,031
+  a fire year, trend +51 a decade (lowest 1% of TSE, snr 1.27), 0.51 days >= 25 a year,
+  mild share 0.980 overall and 0.965 in TSE's worst years (top 4%).
+
+Caveats for reading the candidates:
+
+- Within a region, worst-years persistence follows the climatology (r = -0.91 in TSE), so
+  the flag picks largely the region's mildest cells that are also warming least: the
+  intended reading, but read it beside `clim_cffdi`.
+- Absolute trends grow with the climatology (r = 0.23 in TSE). Ranked as a share of the
+  climatology instead, the TSE trend percentiles agree at Spearman 0.76; a relative-trend
+  variant would move some candidates.
+- Coastal cells whose centre is over water are not scored, which leaves gaps around Hobart
+  and the Tasman Peninsula. Assigning them to the nearest IBRA region, or by the region of
+  most of their land pixels, would close them.
+- Velocity is missing for 23 small island cells (fewer than two neighbours).
+- Level 10 cells hold 1 to 4 AGCD pixels (5 km): regional fire weather, as in "Scale".
+
+Not yet in the shared schema (`pilots/export_cells.R`): its other inputs are not on this
+machine, so the fire block waits until it can be run end to end.
+
 ## Open decisions
 
 - Decided 2026-11-26: AGCD rain (and Tmax) for KBDI and the drought factor;
