@@ -18,7 +18,9 @@ SPINUP     first calendar year of AGCD used to spin up KBDI (default 1970)
    hourly hurs per UTC day, interpolated bilinearly to the AGCD grid; FFDI from those and the
    drought factor. Writes OUTDIR/ffdi_fy<YYYY>.nc with ffdi, drought_factor, kbdi, tasmax
    (degC), hursmin (%), sfcwindmax (km/h) and pr (mm/day), float32, compressed, land pixels only
-   (BARRA-C2 fx/sftlf >= 50%; AGCD has values over the sea). Resumable.
+   (BARRA-C2 fx/sftlf >= 50%; AGCD has values over the sea). Resumable: a file already there is
+   skipped if it reads in full and computed again if not (gadi/ffdi_io.py, which also writes
+   every file under a name unique to the job, so two jobs on one OUTDIR cannot damage a file).
 
 The land mask comes from environment variable FFDI_LAND_DIR if set, otherwise BARRA_DIR: set it
 to the BARRA-C2 folder for a BARRA-R2 run, so that both cover the same pixels.
@@ -44,15 +46,13 @@ except ImportError:  # xclim >= 1.0
                                     mcarthur_forest_fire_danger_index)
 import xclim
 
+from ffdi_io import existing, log, write_atomic
+
 TASMANIA = (143.5, 149.0, -44.0, -39.3)   # lon min, lon max, lat min, lat max (as gadi/agcd_sums.R)
 MARGIN = 0.25                              # extra BARRA2 border (deg) for interpolation: at least
                                            # one grid step of BARRA-R2 (0.11 deg) outside the box
 AGCD_FILE = {"precip": "precip/total/r005/01day/agcd_v1_precip_total_r005_daily_{y}.nc",
              "tmax": "tmax/mean/r005/01day/agcd_v1_tmax_mean_r005_daily_{y}.nc"}
-
-
-def log(*a):
-    print(time.strftime("%H:%M:%S"), *a, flush=True)
 
 
 def as_dates(da):
@@ -72,8 +72,9 @@ def agcd(agcd_dir, var, years):
 
 def drought(agcd_dir, barra_dir, outdir, spinup, last):
     path = os.path.join(outdir, f"kbdi_df_{spinup}_{last}.nc")
-    if os.path.exists(path):
-        return xr.open_dataset(path).load()
+    d = existing(path)
+    if d is not None:
+        return d
     years = range(spinup, last + 1)
     log("AGCD precip and tmax", spinup, "to", last)
     pr = agcd(agcd_dir, "precip", years)
@@ -93,8 +94,8 @@ def drought(agcd_dir, barra_dir, outdir, spinup, last):
                       "drought_factor": df.astype("float32"), "pr_annual": pr_annual.astype("float32")})
     out.attrs.update(source="AGCD v1-0-4 precip and tmax", method="xclim keetch_byram_drought_index, "
                      "griffiths_drought_factor (xlim)", xclim=xclim.__version__)
-    out.to_netcdf(path + ".part", encoding={v: {"zlib": True, "complevel": 4} for v in out.data_vars})
-    os.replace(path + ".part", path)
+    enc = {v: {"zlib": True, "complevel": 4} for v in out.data_vars}
+    write_atomic(path, lambda p: out.to_netcdf(p, encoding=enc))
     return out
 
 
@@ -159,7 +160,7 @@ def main(agcd_dir, barra_dir, outdir, first=1980, last=2025, spinup=1970):
         f"({barra_name(land_dir(barra_dir))} land fraction)")
     for fy in range(first, last + 1):
         path = os.path.join(outdir, f"ffdi_fy{fy}.nc")
-        if os.path.exists(path):
+        if existing(path) is not None:
             continue
         t0 = time.time()
         tx, ws, rh = barra_fire_year(barra_dir, fy)
@@ -185,7 +186,7 @@ def main(agcd_dir, barra_dir, outdir, first=1980, last=2025, spinup=1970):
             xclim=xclim.__version__, history=f"{dt.date.today()} gadi/ffdi_daily.py (refugia)",
             note="A fire-weather index, not a Fire Danger Rating (AFDRS)")
         enc = {v: {"zlib": True, "complevel": 4} for v in out.data_vars}
-        out.to_netcdf(path + ".part", encoding=enc); os.replace(path + ".part", path)
+        write_atomic(path, lambda p: out.to_netcdf(p, encoding=enc))
         f = out.ffdi.values
         log(f"fire year {fy}: {np.isfinite(f).sum()} pixel-days, FFDI median {np.nanmedian(f):.1f}, "
             f"99th pct {np.nanpercentile(f, 99):.1f}, max {np.nanmax(f):.1f}; {time.time() - t0:.0f} s")

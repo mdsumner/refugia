@@ -440,6 +440,28 @@ correlation of climatology and trends across cells, Spearman of the percentiles 
 worst years in common, and the candidates in each and in both. Tested on a fake R2 set (C2
 sums times 1.04 with noise): it recovered the ratio.
 
+### First BARRA-R2 run on Gadi (2026-11-29 AEDT)
+
+Each job was submitted twice, three minutes apart. The two main jobs had nothing to compute but
+`ffdi_025.nc`, which the main job rewrote on 2026-12-03 (16,802 days, fire years 1980-2025). The
+first BARRA-R2 job (185519832) computed all 46 fire years in 23 minutes (24 to 45 s each; memory
+used 16.0 of 16 GB). The second (185519949) skipped 1980-1983, which the first had written, then
+opened the temporary file the first was writing for 1984 and stopped; the first renamed that
+damaged file into place, and its cell sums stopped at 1984 ("not recognized as being in a
+supported file format"; HDF5 reports an incorrect metadata checksum). The four cell-sum files
+written, 1980-1983, are sound (FFDI sums 3% above BARRA-C2 for 1983; pixels and days identical).
+
+Since then every output is written under a temporary name unique to the job and renamed into
+place, a file already there is skipped only if it reads in full, and `gadi/ffdi.pbs` stops a
+second job on the same OUTDIR while the first is queued or running (lock file
+`OUTDIR/.running`). Tested here: the damaged 1984 file and an unreadable cell-sum file in
+place of fire year 2025 were each computed again, identical to the earlier output; two runs at
+once on one folder left one good file and no temporary files; and the lock, with stand-ins for
+`singularity` and `qstat`, stopped a second job, took over a lock left by an ended job, refused
+when `qstat` was missing, and was removed when a job failed. Resubmitted 2026-12-03 with the
+1984 file removed.
+
+## Open decisions
 
 - Decided 2026-11-29: the fire flag ranks the trend as a share of the climatology
   (`fire_candidate`, 92 cells), because the absolute ranking mostly counts mildness twice;
