@@ -1,13 +1,14 @@
 ---
 title: "Climate refugia pilots: Australia and Antarctica (MVP brief)"
-date: 2026-11-20
+date: 2026-11-20, updated 2026-12-05
 ---
 
-One pipeline now scores climate holdouts in both terrestrial Australia (Tasmania and the MacDonnell Ranges) and the Australian Antarctic Territory region (sea ice, Southern Ocean surface temperature and ice-free land). It works the same way in both: per-cell sums on S2 cells, trends and velocities computed from those sums, and one holdout rule scored within regions.
+One pipeline now scores climate holdouts in both terrestrial Australia (Tasmania and the MacDonnell Ranges) and the Australian Antarctic Territory region (sea ice, Southern Ocean surface temperature and ice-free land). It works the same way in both: per-cell sums on S2 cells, trends and velocities computed from those sums, and one holdout rule scored within regions. Since the first brief (20 November) the same machinery also scores fire weather in Tasmania.
 
 - **Australia:** Tmax has warmed by a median 0.12 to 0.25 deg C per decade since 1971, and 45% of cells have a trend at least twice its noise. About 9% of cells pass the thermal holdout rule, and water and green-cover persistence add separate flags.
 - **Antarctica:** summer warming of ice-free land is small and mostly within year-to-year noise; only 15% of cells reach twice the noise. A quarter of cells pass the same rule, many of them because they are cooling.
 - **Station check:** the ERA5 warming in Dronning Maud Land is not in the station records, and North Victoria Land warming is real but overstated. Both caveats are below.
+- **Tasmania fire weather (new):** fire weather has risen in all 995 cells since 1980, by a median 4.9% of its mean a decade, but only 6% of cells have a trend at least twice its noise. 92 cells are fire-weather holdouts, and 60 of them hold with a second, coarser weather source.
 
 The pilots are exploratory and not a product: the rule's thresholds (lowest quarter) are a choice, and nothing has been field-validated. The results are written up in [Where the climate holdouts are](index.html).
 
@@ -57,6 +58,51 @@ The Antarctic pilot covers everything south of 60S with three exposure layers an
 - **Ecosystem Inventory (Toth et al. 2024):** the inventory maps 89,050 km2 of ice-free land against 72,201 km2 in rock outcrop v7.3. Holdouts carry much less of habitat 31 than ice-free land overall (0.6% against 3.7%). At 100 m, 4,275 level 13 holdout cells are at least 1 deg C cooler than their level 9 parent: micro-scale buffers inside macro-scale holdouts.
 - **Class names:** habitat names are still missing; the value tables hold only class numbers.
 
+## Tasmania: fire weather
+
+Fire weather is scored on the same level 10 cells and IBRA regions as Tmax. The daily McArthur Forest Fire Danger Index (FFDI, Mark 5) is computed on the AGCD 5 km grid for 46 fire years (July to June, 1980-2025). The weather comes from BARRA-C2, BoM's 4 km reanalysis: daily maximum temperature and wind, and the minimum of hourly humidity. The drought factor comes from AGCD rain and Tmax. The run takes about 1.5 hours on NCI Gadi, and the results are summed to cells as for every other layer.
+
+- **Exposure:** the trend in cumulative FFDI (daily FFDI summed over the fire year), as a share of the cell's own mean, and its velocity.
+- **Persistence:** the share of mild days (FFDI below 12) in the region's five worst fire years.
+- **Holdout rule:** a cell is a fire-weather holdout when its relative trend or its velocity is in its region's lowest quarter, and its worst-years share of mild days is in the top quarter.
+
+| IBRA | cells | cumulative FFDI a year | trend, % of mean a decade | cells with snr >= 2 | holdouts | holdouts with BARRA-R2 too |
+| --- | --- | --- | --- | --- | --- | --- |
+| TWE (Tasmanian West) | 241 | 677 | 4.8 | 9 | 26 | 11 |
+| TSE (Tasmanian South East) | 175 | 1,522 | 6.8 | 30 | 8 | 7 |
+| TSR (Tasmanian Southern Ranges) | 121 | 879 | 5.3 | 22 | 3 | 2 |
+| TCH (Tasmanian Central Highlands) | 114 | 644 | 4.6 | 0 | 8 | 6 |
+| BEL (Ben Lomond) | 99 | 1,161 | 4.3 | 2 | 19 | 15 |
+| TNS (Tasmanian Northern Slopes) | 96 | 994 | 4.4 | 0 | 7 | 5 |
+| KIN (King) | 83 | 957 | 5.0 | 0 | 10 | 6 |
+| TNM (Tasmanian Northern Midlands) | 66 | 1,812 | 4.1 | 0 | 11 | 8 |
+| all | 995 | | 4.9 | 63 | 92 | 60 |
+
+Values are region medians per land pixel; cumulative FFDI is the mean over 1980-2025.
+
+- **Rising everywhere, emerging in few places:** every cell's fire weather has risen. The rise is largest in the south-east (TSE, a median +98 a decade, 6.8% of its mean). The trend clears twice its year-to-year noise in only 63 cells, along the south and south-east coasts.
+- **Worst years:** 2007, 2008, 2016 and 2019 are among the five worst fire years in most regions.
+- **Holdouts:** 92 cells, 61 by trend and 31 by velocity only. Within a region the mild-days measure follows the mean, so the rule picks a region's milder cells whose fire weather is rising least. Ranking the absolute trend instead gives 134, but counts mildness twice; the relative ranking is the lead.
+- **The kunanyi test site** sits in a holdout cell, with both weather sources.
+- **Shared outputs:** fire weather is its own domain in the shared tables, with three flags: the lead, the absolute-trend variant and the robust set below.
+
+![Fire weather in Tasmania, 1980-2025: trend in cumulative FFDI relative to each cell's mean, share of mild days in the worst fire years, and the holdouts](figures/fig_ffdi_tasmania.png)
+
+**Checks**
+
+- **BARRA-R2 instead of BARRA-C2.** BoM's 12 km reanalysis, with the same drought factor and land pixels, gives daily FFDI that correlates 0.956 with the 4 km run and is about 4% higher, mostly from stronger maximum wind. Cell means correlate 0.966, every trend still rises (5.6% against 4.9% a decade), and within-region rankings agree (0.87 for the trend, 0.85 for the worst-years mild days). Only 60 of the 92 holdouts hold, though (125 with BARRA-R2). The rule needs a cell in two quarter-tails at once, so moderate disagreement in each compounds. The 60 form the robust set.
+- **Copernicus CEMS (GEFF on ERA5, 31 km).** This is an independent implementation on independent weather. The download is in progress. In the first fire year the seasonal cycle matches (r 0.99) and daily Tasmania means correlate 0.80, but CEMS is about 40% lower and its FFDI is exactly 0 on a third of days, a rule still to be identified.
+
+![BARRA-R2 against BARRA-C2: difference in mean cumulative FFDI, difference in relative trend, and holdouts with each source](figures/fig_ffdi_tasmania_barra_r2.png)
+
+**Caveats**
+
+- **A daily index.** Daily maximum temperature and wind and daily minimum humidity do not all occur at the same hour.
+- **Regional scale.** Level 10 cells hold one to four AGCD pixels: regional fire weather, not a slope or a gully.
+- **Weather only.** FFDI is a fire-weather index, not a Fire Danger Rating (AFDRS), and says nothing about fuel or fire behaviour.
+
+Details: [notes/fire_weather.md](https://github.com/mdsumner/refugia/blob/main/notes/fire_weather.md).
+
 ## The bridge: one rule, two domains
 
 The same thermal holdout rule picks out about a tenth of Australian cells and a quarter of Antarctic land cells. The difference reflects the signal, not the method: Australian Tmax is warming clearly almost everywhere, while Antarctic summer trends sit close to zero, so many Antarctic cells pass because they are cooling.
@@ -67,6 +113,9 @@ The same thermal holdout rule picks out about a tenth of Australian cells and a 
 | Antarctic ice-free land, summer 2 m T (level 9) | 3,346 | 803 | 24% | +0.06 deg C | 15% |
 | Antarctic ocean, summer SST (level 9) | 44,862 | 11,004 | 25% | +0.015 deg C | 2% |
 | Antarctic sea ice, ice days (level 9) | 47,839 | 7,584 | 16% | -1.4 days | 5% |
+| Tasmania, fire weather: cumulative FFDI (level 10) | 995 | 92 | 9% | +44 (4.9% of the mean) | 6% |
+
+Fire weather uses the same exposure test with a persistence test added (mild days in the worst years), and ranks the trend relative to each cell's mean.
 
 The figure below shows the trends on one colour scale with the holdouts outlined (top), and the rule as each cell's trend percentile against its velocity percentile within its region (bottom). Two details differ by domain:
 
@@ -76,6 +125,17 @@ The figure below shows the trends on one colour scale with the holdouts outlined
 ![Holdout rule in Australia and Antarctica: trend maps with holdouts outlined, and trend percentile against velocity percentile](figures/bridge_exhibit.png)
 
 Script: `pilots/bridge_map.R`.
+
+## Data as cloud-native stores (prototype)
+
+Copernicus Marine publishes its ocean data as Zarr stores that GDAL and xarray open by URL, with no files to download. We tried the same for the data here. A virtual [Icechunk](https://icechunk.io) store over one fire year of BARRA-R2 is public on Pawsey's Acacia: `https://projects.pawsey.org.au/refugia/icechunk/BARRA-R2.icechunk`. It holds 1.6 MB of references, and the values stay in BoM's files on BoM's public bucket.
+
+- **It works:** values are identical to the NetCDF files, and the Tasmania box reads about ten times faster. GDAL 3.14 and Icechunk 2.4 both open it.
+- **No single time cube yet:** BoM's monthly files have uneven chunks at month ends, so months cannot be joined into one array without variable-length chunk support in Zarr.
+- **Tiny daily chunks:** the daily files are chunked 4 x 8 cells, about 22,000 chunks a file. A rechunked copy, as Copernicus Marine publishes, is what scales.
+- **Tool issues:** GDAL's Icechunk driver rejects stores written with VirtualiZarr's defaults (a timestamp check), and Icechunk 2.1 cannot open a bucket that is not listable. Both are recorded for upstream.
+
+Our own outputs fit the same pattern: the daily FFDI, the CEMS subset and the per-run results as versioned stores. Details: [notes/icechunk.md](https://github.com/mdsumner/refugia/blob/main/notes/icechunk.md).
 
 ## Checks and caveats
 
@@ -105,4 +165,6 @@ The sums pass every gate set so far. The main limits are the Antarctic temperatu
 2. **Micro-scale buffers.** Use the 100 m Ecosystem Inventory temperature and degree days, and REMA terrain, to rank cells inside the macro-scale holdouts.
 3. **Habitat names.** Add the Ecosystem Inventory class names when the lookup table is found, so the habitat make-up of holdouts can be read.
 4. **More Australian regions.** Extend beyond the two pilot areas, and add a hand-checked water exclusion step for each new region.
-5. **Embeddings, after the MVP.** AlphaEarth annual embeddings (on source.coop, covering Antarctic land) could test whether holdouts differ in surface character from the cells around them. They describe the surface, not the climate, so they add a check rather than a new exposure layer.
+5. **Fire weather.** Finish the CEMS comparison, check seasonal FFDI against the station-based record of Harris and Lucas, and run the same code on projections (BARPA-R and CCAM, SSP1-2.6 and SSP3-7.0).
+6. **Data stores.** Build the full BARRA store, and publish the fire-weather outputs as versioned stores.
+7. **Embeddings, after the MVP.** AlphaEarth annual embeddings (on source.coop, covering Antarctic land) could test whether holdouts differ in surface character from the cells around them. They describe the surface, not the climate, so they add a check rather than a new exposure layer.
