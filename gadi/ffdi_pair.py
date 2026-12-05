@@ -22,6 +22,8 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from ffdi_io import write_atomic
+
 VARS = ["ffdi", "tasmax", "hursmin", "sfcwindmax", "drought_factor"]
 
 
@@ -68,7 +70,7 @@ def main(dir_a, dir_b, stem):
                 s["sab"] = s["sab"] + (x0 * y0).sum(0)
         print(f"fire year {fy}", flush=True)
     t = pd.DataFrame(rows)
-    t.to_csv(stem + ".csv", index=False, float_format="%.6g")
+    write_atomic(stem + ".csv", lambda p: t.to_csv(p, index=False, float_format="%.6g"))
     out = xr.Dataset(coords={"lat": grid.lat, "lon": grid.lon})
     for v, s in acc.items():
         n = np.where(s["n"] > 0, s["n"], np.nan)
@@ -82,7 +84,7 @@ def main(dir_a, dir_b, stem):
     out.attrs.update(source_a=names[0], source_b=names[1], fire_years=f"{years[0]}-{years[-1]}",
                      note="per-pixel means over all pixel-days present in both; ffdi_r is the "
                           "correlation of daily FFDI")
-    out.to_netcdf(stem + ".nc")
+    write_atomic(stem + ".nc", lambda p: out.to_netcdf(p))
     print(f"\nA = {names[0]}, B = {names[1]}; fire years {years[0]}-{years[-1]} ({len(years)})")
     g = t.groupby("variable", sort=False)
     print(pd.DataFrame({"mean A": g.mean_a.mean(), "mean B": g.mean_b.mean(), "B - A": g.diff_mean.mean(),

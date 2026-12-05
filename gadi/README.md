@@ -56,7 +56,12 @@ the full KBDI, so it is the peak for the full run (default 16 GB; rerun with
 `/g/data/jk72/$USER/refugia/ffdi/daily/` (about 23 MB a fire year, 1 GB in
 all; keep on Gadi) and `.../ffdi/L10/ffdi_tasmania_fy<YYYY>_L10.rds` (small; bring back).
 Both stages skip finished fire years, so rerun the same `qsub` after a
-walltime stop.
+walltime stop or a failure; a file that does not read in full is computed again.
+Submit each job once: a second job on the same output folder stops at the start
+while the first is queued or running (lock file `.running` in the folder, holding
+the job id; a lock left by a job that has ended is taken over). Every file is
+written under a temporary name unique to the job and renamed into place, so even
+two jobs at once cannot damage one (`gadi/ffdi_io.py`).
 
 Checks (2026-11-29). Every run also writes `ffdi_025.nc` (daily KBDI, drought factor
 and FFDI on the 0.25 degree CEMS grid, about 50 MB), so after `git pull` rerunning the
@@ -70,7 +75,8 @@ job on 12 km weather, with the main run's drought factor and land pixels:
       -v BARRA_DIR=$R2,OUTDIR=/g/data/jk72/$USER/refugia/ffdi_r2,PAIR_WITH=/g/data/jk72/$USER/refugia/ffdi \
       gadi/ffdi.pbs
 
-Bring back `ffdi/ffdi_025.nc` to `data/`, and from `ffdi_r2/` the `L10/` folder to
+The full BARRA-R2 run on 2026-11-29 peaked at the 16 GB requested: add
+`-l mem=24GB` to its `qsub` for another full run. Bring back `ffdi/ffdi_025.nc` to `data/`, and from `ffdi_r2/` the `L10/` folder to
 `data/ffdi_L10_r2/` and `pair.csv`, `pair.nc` to `data/ffdi_r2/`. Then
 `checks/ffdi_barra_r2.R` and, with the CEMS download, `checks/ffdi_cems.py`.
 

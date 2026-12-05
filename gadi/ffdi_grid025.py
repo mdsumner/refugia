@@ -16,6 +16,8 @@ import sys
 import numpy as np
 import xarray as xr
 
+from ffdi_io import write_atomic
+
 
 def block_sum(a, lat, lon):
     """Sum over each 0.25 degree cell of the last two axes (lat, lon) of a, NaN as 0."""
@@ -54,7 +56,7 @@ def main(daily, out):
     ds.attrs.update(source=f"gadi/ffdi_daily.py output in {daily}, fire years {years[0]}-{years[-1]}",
                     method="mean of the AGCD 0.05 degree land pixels in each 0.25 degree cell")
     enc = {v: {"zlib": True, "complevel": 4} for v in ("kbdi", "drought_factor", "ffdi")}
-    ds.to_netcdf(out, encoding=enc)
+    write_atomic(out, lambda p: ds.to_netcdf(p, encoding=enc))
     print(f"{out}: {ds.sizes['time']} days, {int((npix > 0).sum())} cells with land "
           f"({int((npix >= 13).sum())} at least half land), FFDI mean {float(ds.ffdi.mean()):.2f}")
 

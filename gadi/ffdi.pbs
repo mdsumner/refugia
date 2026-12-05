@@ -15,8 +15,14 @@
 ## Stage 1 (python, xclim): $OUTDIR/daily/kbdi_df_<SPINUP>_<LAST>.nc (about 450 MB) and
 ##   ffdi_fy<YYYY>.nc (about 23 MB each). Stage 2 (R, GDAL container):
 ##   $OUTDIR/L10/ffdi_tasmania_fy<YYYY>_L10.rds (small: bring L10/ back). Both stages skip
-##   finished fire years, so rerun the same qsub after a walltime stop. One-year test:
-##   -l walltime=01:00:00 -v FIRST=2025,LAST=2025 (same LAST, so the full run reuses its KBDI).
+##   finished fire years (a file that does not read is done again), so rerun the same qsub after
+##   a walltime stop or a failure. One-year test: -l walltime=01:00:00 -v FIRST=2025,LAST=2025
+##   (same LAST, so the full run reuses its KBDI).
+##
+## Submit once per OUTDIR. A second job on the same OUTDIR stops at the start while the first is
+## queued or running (lock file $OUTDIR/.running, holding the job id; a lock left by a job that
+## has ended is taken over). Files are written under per-job temporary names and renamed, so
+## even two jobs at once cannot damage one (gadi/ffdi_io.py).
 ##
 ## Checks (notes/fire_weather.md, "Checks"): every run also writes $OUTDIR/ffdi_025.nc, daily KBDI,
 ## drought factor and FFDI on the 0.25 degree grid of Copernicus CEMS (gadi/ffdi_grid025.py, about
@@ -43,6 +49,18 @@ FIRST=${FIRST:-1980}; LAST=${LAST:-2025}; SPINUP=${SPINUP:-1970}
 PYENV=${PYENV:-sif}
 SIF=${SIF:-/g/data/jk72/$USER/sif_lib/gdal-r-python-extras_latest.sif}
 mkdir -p "$OUTDIR/daily" "$OUTDIR/L10"
+JOB=${PBS_JOBID:-$$}; LOCK="$OUTDIR/.running"
+if ! ( set -C; echo "$JOB" > "$LOCK" ) 2>/dev/null; then
+  other=$(cat "$LOCK" 2>/dev/null || true)
+  if ! command -v qstat > /dev/null; then
+    echo "$LOCK says job ${other:-?} is using $OUTDIR and there is no qstat to check; remove $LOCK if that job has ended" >&2; exit 1
+  elif [ -z "$other" ] || qstat "$other" > /dev/null 2>&1; then
+    echo "job ${other:-?} is using $OUTDIR (lock $LOCK): not starting a second" >&2; exit 1
+  fi
+  echo "job $other has ended but left $LOCK; taking it over"
+  echo "$JOB" > "$LOCK"
+fi
+trap 'if [ "$(cat "$LOCK" 2>/dev/null)" = "$JOB" ]; then rm -f "$LOCK"; fi' EXIT
 module load singularity
 [ -f "$SIF" ] || { echo "no image at $SIF" >&2; exit 1; }
 # only the container's own R and python libraries, not ~/R or ~/.local

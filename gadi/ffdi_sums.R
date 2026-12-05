@@ -7,8 +7,9 @@
 ## sum and sumsq of daily FFDI, spring_n and spring_sum (September to November), n_ge12,
 ## n_ge25, n_ge50 (days at or above the old High, Very High and Severe bounds) and n_mild
 ## (days below 12). Annual cell means, trends and persistence follow exactly from these sums
-## (R/sums.R). One rds per fire year in <outdir>, resumable. The mapping is built once, from
-## the files' own grid (the AGCD r005 grid cropped to Tasmania).
+## (R/sums.R). One rds per fire year in <outdir>, resumable: an rds already there is skipped if it
+## reads, and each is written under a name unique to the job, then renamed (as gadi/ffdi_io.py).
+## The mapping is built once, from the files' own grid (the AGCD r005 grid cropped to Tasmania).
 
 if (requireNamespace("pkgload", quietly = TRUE)) pkgload::load_all(quiet = TRUE) else
   invisible(lapply(list.files("R", full.names = TRUE), source))
@@ -22,11 +23,20 @@ stopifnot(length(files) > 0)
 dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
 cat(length(files), "fire years in", indir, "\n")
 
+job <- sub("[.].*", "", Sys.getenv("PBS_JOBID"))
+if (!nzchar(job)) job <- "local"
+done <- function(out) {
+  if (!file.exists(out)) return(FALSE)
+  ok <- !inherits(try(readRDS(out), silent = TRUE), "try-error")
+  if (!ok) cat(basename(out), "does not read; computing it again\n")
+  ok
+}
+
 m <- NULL
 for (f in files) {
   fy <- as.integer(sub("^ffdi_fy([0-9]{4})[.]nc$", "\\1", basename(f)))
   out <- file.path(outdir, sprintf("ffdi_tasmania_fy%d_L%d.rds", fy, lev))
-  if (file.exists(out)) next
+  if (done(out)) next
   r <- terra::rast(f, subds = "ffdi")
   g <- list(extent = c(xmin = terra::xmin(r), xmax = terra::xmax(r), ymin = terra::ymin(r), ymax = terra::ymax(r)),
             dimension = c(ncol = terra::ncol(r), nrow = terra::nrow(r)), crs = "EPSG:4326")
@@ -48,7 +58,9 @@ for (f in files) {
   names(s)[names(s) == "n"] <- "npix"
   s <- s[s$npix > 0, ]
   s$fire_year <- fy; s$days <- length(dates); s$region <- "tasmania"
-  saveRDS(s, out)
+  tmp <- sprintf("%s.%s-%d.part", out, job, Sys.getpid())
+  saveRDS(s, tmp)
+  stopifnot(file.rename(tmp, out))
   cat(format(Sys.time(), "%H:%M:%S"), "fire year", fy, "days", length(dates), "cells", nrow(s),
       "mean FFDI", round(sum(s$sum) / sum(s$ndays), 2), "\n")
 }
