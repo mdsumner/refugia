@@ -37,6 +37,30 @@ BoM's files, packed as there (`scale_factor`, `add_offset`). The variables are t
   `AWS_REGION=ap-southeast-2`; in Python, the repository must be opened with anonymous
   credentials authorised for `s3://bom-opendata-climate/`.
 
+## Hosted on Acacia (2026-12-05)
+
+The fire-year-2025 store is public at `https://projects.pawsey.org.au/refugia/icechunk/BARRA-R2.icechunk`
+(Pawsey project pawsey1197, bucket `refugia`; 468 objects, 1.6 MB; objects public-read, the
+bucket not listable). The values are still read from BoM's bucket. Checked anonymously:
+
+- GDAL 3.14: `ICECHUNK:/vsicurl/https://projects.pawsey.org.au/refugia/icechunk/BARRA-R2.icechunk?ignore-timestamp-etag=yes`
+  with `AWS_NO_SIGN_REQUEST=YES` and `AWS_REGION=ap-southeast-2` (for the BoM references)
+  reads the same values as the local copy (a Tmax window mean of 291.191 K in both).
+- Icechunk 2.4.1 (Python):
+
+      st = icechunk.s3_storage(bucket="refugia", prefix="icechunk/BARRA-R2.icechunk",
+                               endpoint_url="https://projects.pawsey.org.au", anonymous=True,
+                               force_path_style=True, region="us-east-1")
+      cred = icechunk.containers_credentials(
+          {"s3://bom-opendata-climate/": icechunk.s3_anonymous_credentials()})
+      repo = icechunk.Repository.open(st, config(), authorize_virtual_chunk_access=cred)
+
+  with `config()` from `sources/barra_icechunk.py`; then `xr.open_zarr(repo.readonly_session("main").store,
+  group="day/tasmax/202501", consolidated=False)`. Same values as the local copy.
+- Icechunk 2.1.0 cannot open it: it first asks for a version-1 file that does not exist, and a
+  bucket that is not listable answers AccessDenied (403) rather than not found (404), which
+  2.1.0 treats as an error. Use a newer Icechunk, or make the bucket listable.
+
 ## Findings
 
 1. **No single time cube without new Zarr features.** The months cannot be joined into one
@@ -71,7 +95,7 @@ zarr 3.4.2 in `ghcr.io/hypertidy/gdal-r-python-extras`; GDAL 3.14.0dev.
 
 ## Next, for whoever takes it on
 
-- Host on Acacia: only the references (about 3 MB a year) move; the values stay on BoM's bucket.
+- Acacia: the full build would go beside this one (references only, about 1.6 MB a year).
 - The full 1979-2025 for BARRA-R2 and BARRA-C2, and AGCD if it is on object storage.
 - Our own outputs as native stores: the daily FFDI (`ffdi_fy<YYYY>.nc`, about 1 GB on Gadi), the
   0.25 degree grid and the CEMS subset (CC BY 4.0). One commit per run would also have made the
