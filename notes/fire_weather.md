@@ -388,7 +388,7 @@ rest pass on velocity alone).
   percentile 0.17 in TSE (0.009 absolute). It and its neighbour to the north (`aa6e73`) are
   TSE's only candidates on the relative trend; the other six pass on velocity.
 
-## Checks: BARRA-R2 and CEMS (2026-11-29, set up)
+## Checks: BARRA-R2 and CEMS (2026-11-29, set up; BARRA-R2 done 2026-12-03)
 
 Both are in `gadi/ffdi.pbs`, as `gadi/README.md` says. Every run now also writes
 `ffdi_025.nc`: daily KBDI, drought factor and FFDI as means over the AGCD land pixels in each
@@ -461,8 +461,82 @@ once on one folder left one good file and no temporary files; and the lock, with
 when `qstat` was missing, and was removed when a job failed. Resubmitted 2026-12-03 with the
 1984 file removed.
 
+## BARRA-R2 against BARRA-C2 (2026-12-03)
+
+The BARRA-R2 run finished on Gadi (job 185873054, after the 1984 file above was removed; 4.5
+minutes, 5.1 GB): 12 km weather with the main run's drought factor and land pixels, fire years
+1980-2025. Brought back to `data/ffdi_L10_r2/` and `data/ffdi_r2/`, then
+`Rscript pilots/australia/ffdi_exposure.R data/ffdi_L10_r2 data/ffdi_r2`,
+`Rscript checks/ffdi_barra_r2.R` and `Rscript pilots/australia/ffdi_map.R`, whose third figure,
+`fig_ffdi_tasmania_barra_r2.png`, maps the differences.
+
+Daily values, 2,965 land pixels, 46 fire years (`pair.csv`):
+
+| | BARRA-C2 | BARRA-R2 | R2 - C2 | change in R2 - C2 a decade | daily r, median of years |
+|---|---|---|---|---|---|
+| FFDI | 2.87 | 2.98 | +0.11 | +0.019 | 0.956 |
+| Tmax (C) | 14.10 | 14.27 | +0.18 | +0.035 | 0.980 |
+| minimum RH (%) | 58.06 | 57.99 | -0.08 | +0.041 | 0.932 |
+| maximum wind (km/h) | 21.17 | 22.71 | +1.53 | +0.041 | 0.856 |
+| drought factor | 4.39 | 4.39 | 0 | 0 | 1 |
+
+- Daily FFDI correlation 0.943 to 0.962 across fire years (lowest 1985). Mean 99th percentile
+  15.1 (C2) and 15.8 (R2). Pixel-days >= 12: 1,144,038 and 1,274,147 (+11%), 914,373 in both
+  (80% of C2's); >= 25: 87,231 and 115,453 (+32%), 67,143 in both (77%).
+- The 12 km maximum wind is 1.5 km/h stronger on average; at the Mk5 wind coefficient (0.0234
+  per km/h) that alone raises FFDI by about 3.6%, most of the difference in the mean.
+- The yearly difference in FFDI grows: +0.07 in the first ten fire years, +0.14 in the last ten.
+- Per pixel (`pair.nc`): mean FFDI -8.3% to +17.1% (10th to 90th percentile, median +5.1%),
+  from -38% at 147.50 E, 43.00 S to +55% in the Furneaux Group (148.10 E, 40.35 S); daily
+  correlation median 0.968, 10th percentile 0.948, lowest 0.706. Tmax -0.6 to +1.0 C, minimum
+  RH -2.5 to +2.6%, maximum wind -2.6 to +6.3 km/h (10th to 90th).
+- kunanyi test pixel (147.25 E, 42.90 S): FFDI 2.98 (C2) and 3.14 (R2), Tmax 13.1 and 14.8 C,
+  minimum RH 56.1 and 53.5%, maximum wind 24.0 and 18.6 km/h, daily correlation 0.93: the
+  12 km grid smooths the mountain, so it is warmer, drier and less windy there.
+
+Scoring, 995 cells (`data/ffdi_r2/ffdi_barra_r2_summary.csv`): ratios are medians of R2/C2 over
+cells, r the correlation across cells, Spearman that of the within-region percentiles the flag
+uses, worst years the IBRA region's five worst fire years in common.
+
+| IBRA | cells | cFFDI R2/C2 | trend R2/C2 | relative trend C2, R2 (% a decade) | r, cFFDI | Spearman, relative trend | Spearman, persistence | worst years | candidates C2, R2, both |
+|---|---|---|---|---|---|---|---|---|---|
+| TWE | 241 | 1.080 | 1.174 | 4.85, 5.13 | 0.757 | 0.954 | 0.742 | 5 | 26, 22, 11 |
+| TSE | 175 | 1.041 | 1.078 | 6.76, 6.55 | 0.797 | 0.716 | 0.852 | 5 | 8, 28, 7 |
+| TSR | 121 | 1.007 | 1.152 | 5.31, 6.14 | 0.915 | 0.813 | 0.917 | 5 | 3, 8, 2 |
+| TCH | 114 | 1.050 | 1.208 | 4.64, 5.39 | 0.985 | 0.962 | 0.950 | 4 | 8, 11, 6 |
+| BEL | 99 | 1.008 | 1.400 | 4.34, 5.83 | 0.916 | 0.972 | 0.901 | 5 | 19, 19, 15 |
+| TNS | 96 | 1.035 | 1.249 | 4.42, 5.32 | 0.940 | 0.910 | 0.915 | 3 | 7, 10, 5 |
+| KIN | 83 | 1.109 | 1.174 | 4.95, 4.96 | 0.807 | 0.704 | 0.714 | 5 | 10, 17, 6 |
+| TNM | 66 | 0.985 | 1.115 | 4.13, 4.77 | 0.917 | 0.927 | 0.913 | 4 | 11, 10, 8 |
+| all | 995 | 1.043 | 1.174 | 4.91, 5.60 | 0.966 | 0.871 | 0.848 | | 92, 125, 60 |
+
+- Every cell's trend is still rising (relative trend 2.2 to 9.5% a decade with R2). The
+  relative trend is larger with R2 in 802 of 995 cells (median +0.6 percentage points a
+  decade; +1.5 in BEL); of the 193 cells where it is smaller, 87 are in TSE (median there 0.0).
+- Cells whose total change is at least twice the year-to-year sd: 63 (C2) and 85 (R2), 60 in
+  both. Absolute-trend flag: 134 and 168, 93 in both.
+- Each arm of the flag keeps most of its cells: the lowest quarter by relative trend has the
+  same cell in 194 of 250, by velocity 163 of 246, the top quarter for persistence 188 of 250.
+  The flag needs one of the first two and the third, so the losses compound: 60 of the 92
+  BARRA-C2 candidates are candidates with BARRA-R2. Of the 32 C2-only cells, with R2 weather
+  13 fail the trend-or-velocity arm, 12 the persistence arm and 7 both; of the 65 R2-only
+  cells, with C2 weather 23, 27 and 15.
+- TSE goes from 8 to 28. Within TSE, persistence and relative trend rank together with
+  BARRA-C2 (Spearman 0.58: the mild cells have the steeper relative trends, so few pass
+  both) and much less with BARRA-R2 (0.17).
+- kunanyi test cell `aa6e77`: a candidate with both; relative trend 5.0% (C2, percentile 0.17)
+  and 6.0% a decade (R2, percentile 0.37, so with R2 it passes on velocity, percentile 0.09);
+  worst-years persistence percentile 0.91 and 0.80.
+
+Reading: the fire-weather climatology, its geography, the rising trend everywhere and the
+regional ranking of trends hold with the coarser weather; the 12 km run is about 4% higher
+and its trends about 17% larger. The candidate set is only moderately robust, because it
+intersects two quarter-tails: the 60 cells that are candidates with both are the firmer set.
+
 ## Open decisions
 
+- Whether the export carries a robust flag (a candidate with both BARRA-C2 and BARRA-R2
+  weather, 60 cells) beside `fire_candidate` (92).
 - Decided 2026-11-29: the fire flag ranks the trend as a share of the climatology
   (`fire_candidate`, 92 cells), because the absolute ranking mostly counts mildness twice;
   the absolute flag stays as `fire_candidate_abs` (134), and both go in the export.
