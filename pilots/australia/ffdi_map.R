@@ -1,6 +1,6 @@
 ## Map of the fire-weather scoring, Tasmania (pilots/australia/ffdi_exposure.R).
 ##
-## Rscript pilots/australia/ffdi_map.R [dir] [outdir]
+## Rscript pilots/australia/ffdi_map.R [dir] [outdir] [r2dir]
 ##
 ## Reads <dir>/ffdi_exposure_L10.rds and, for the cells not scored, one file of <dir>/ffdi_L10/.
 ## Writes <outdir>/fig_ffdi_tasmania.png (default <dir>/results): three panels on S2 level 10
@@ -14,12 +14,18 @@
 ##   1. trend in cumulative FFDI per decade, absolute
 ##   2. candidates by the relative trend (fire_candidate) against the absolute one
 ##      (fire_candidate_abs): both, relative only, absolute only
+## and, if <r2dir> (default <dir>/ffdi_r2) holds ffdi_exposure_L10.rds from BARRA-R2 weather
+## (checks/ffdi_barra_r2.R), <outdir>/fig_ffdi_tasmania_barra_r2.png, three panels:
+##   1. mean cumulative FFDI, BARRA-R2 against BARRA-C2, % difference (diverging, centred on 0)
+##   2. relative trend, BARRA-R2 minus BARRA-C2, percentage points per decade (diverging)
+##   3. candidates (fire_candidate) with each: both, BARRA-C2 only, BARRA-R2 only
 ## Each panel has IBRA 7 region outlines, a 100 km scale bar and a true-north arrow.
 
 Sys.setenv(PROJ_NETWORK = "OFF")
 a <- commandArgs(TRUE)
 dir <- if (length(a) > 0) a[1] else "data"
 outdir <- if (length(a) > 1) a[2] else file.path(dir, "results")
+r2dir <- if (length(a) > 2) a[3] else file.path(dir, "ffdi_r2")
 dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
 w <- readRDS(file.path(dir, "ffdi_exposure_L10.rds"))
 all_cells <- readRDS(list.files(file.path(dir, "ffdi_L10"), "[.]rds$", full.names = TRUE)[1])$cell
@@ -101,7 +107,7 @@ site_ring <- function() {
   points(site[1], site[2], pch = 21, cex = 1.6, lwd = 1.4, col = ink, bg = NA)
   halo(site[1], site[2], "kunanyi test site", pos = 4, cex = 0.62, offset = 0.7)
 }
-foot <- function(extra) mtext(paste("S2 level 10 cells (about 8 km); McArthur FFDI (Mk5) from BARRA-C2 and AGCD v1-0-4, daily.",
+foot <- function(extra, src = "BARRA-C2") mtext(paste("S2 level 10 cells (about 8 km); McArthur FFDI (Mk5) from", src, "and AGCD v1-0-4, daily.",
                                     extra, "EPSG:3577."),
                               side = 1, outer = TRUE, line = 0.5, cex = 0.55, col = muted, adj = 0.01)
 
@@ -152,3 +158,42 @@ key(c(cand, rel_c, abs_c, land, unscored), c("both", "relative only", "absolute 
 foot("IBRA 7 regions outlined.")
 invisible(dev.off())
 cat("wrote", of2, "\n")
+
+## BARRA-R2 weather (12 km) against BARRA-C2 (4 km): same drought factor and land pixels
+f2 <- file.path(r2dir, "ffdi_exposure_L10.rds")
+if (file.exists(f2)) {
+  r2 <- readRDS(f2); r2 <- r2[match(w$cell, r2$cell), ]
+  stopifnot(identical(r2$cell, w$cell))
+  div <- c(rev(blue[c(1, 2, 4)]), land, red[c(1, 3, 5)])   # two validated one-hue arms, grey at zero
+  d_clim <- 100 * (r2$clim_cffdi / w$clim_cffdi - 1)
+  d_trend <- r2$slope_rel_decade_cffdi - w$slope_rel_decade_cffdi
+  b1 <- c(-Inf, -10, -5, -2, 2, 5, 10, Inf); l1 <- c("< -10", "-10 to -5", "-5 to -2", "-2 to 2", "2 to 5", "5 to 10", ">= 10")
+  b2 <- c(-Inf, -2, -1, -0.25, 0.25, 1, 2, Inf); l2 <- c("< -2", "-2 to -1", "-1 to -0.25", "-0.25 to 0.25", "0.25 to 1", "1 to 2", ">= 2")
+  c2_c <- "#00b894"; r2_c <- "#f47230"   # as the comparison figure: validated all-pairs with cand
+  bo <- w$fire_candidate & r2$fire_candidate
+  co <- w$fire_candidate & !r2$fire_candidate
+  ro2 <- !w$fire_candidate & r2$fire_candidate
+  of3 <- file.path(outdir, "fig_ffdi_tasmania_barra_r2.png")
+  png(of3, width = 3000, height = 1420, res = 220)
+  layout(matrix(c(1, 2, 3, 4, 5, 6), 2, 3, byrow = TRUE), heights = c(1, 0.17))
+  par(bg = bg, mar = c(0.6, 0.8, 2.6, 0.8), oma = c(1.6, 0.2, 0.2, 0.2))
+  map_panel(div[cut(d_clim, b1, labels = FALSE, right = FALSE)],
+            "Mean cumulative FFDI, BARRA-R2 against BARRA-C2, 1980-2025",
+            sprintf("Median %+.1f%%; red where the 12 km weather gives higher FFDI", stats::median(d_clim)))
+  map_panel(div[cut(d_trend, b2, labels = FALSE, right = FALSE)],
+            "Relative trend, BARRA-R2 minus BARRA-C2, 1980-2025",
+            sprintf("Median %.1f%% a decade with BARRA-R2 against %.1f%% with BARRA-C2",
+                    stats::median(r2$slope_rel_decade_cffdi), stats::median(w$slope_rel_decade_cffdi)))
+  map_panel(ifelse(bo, cand, ifelse(co, c2_c, ifelse(ro2, r2_c, land))),
+            "Fire-weather candidates with each weather source, 1980-2025",
+            sprintf("%d both, %d with BARRA-C2 only, %d with BARRA-R2 only", sum(bo), sum(co), sum(ro2)),
+            codes = TRUE)
+  site_ring()
+  key(div, l1, "Difference in mean FFDI summed July to June, % of BARRA-C2")
+  key(div, l2, "Difference in trend, percentage points of the climatology per decade")
+  key(c(cand, c2_c, r2_c, land, unscored), c("both", "BARRA-C2 only", "BARRA-R2 only", "neither", "not scored"),
+      "Candidate (relative trend or velocity, and mild worst years)")
+  foot("Drought factor and land pixels the same in both.", src = "BARRA-C2 (4 km) or BARRA-R2 (12 km)")
+  invisible(dev.off())
+  cat("wrote", of3, "\n")
+}
