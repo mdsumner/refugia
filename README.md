@@ -107,7 +107,7 @@ Daily McArthur FFDI from xclim (as the Australian Climate Service), per cell and
 - [ ] gate: cell-sum cumulative FFDI equals a direct per-pixel computation (passed on the local 2025 test; repeat on the Gadi daily files)
 - [ ] checks: KBDI and drought factor against CEMS `cems-fire-historical-v1`; seasonal FFDI against Harris and Lucas stations; BARRA-R2 against BARRA-C2 (BARRA-R2 done 2026-12-03: climatology r 0.966 across cells, about 4% higher, trends about 17% larger, 60 of the 92 candidates kept; the CEMS download to do)
 - [x] trend, signal-to-noise, velocity and persistence (overall and in the five worst fire years), scored within IBRA (`pilots/australia/ffdi_exposure.R`, map `pilots/australia/ffdi_map.R`; 2026-11-29, 92 candidates of 995 cells with the trend ranked relative to climatology, the lead flag; 134 with the absolute trend, 91 shared; coastal cells by nearest region)
-- [ ] fire-weather candidates into the shared schema (`pilots/export_cells.R`)
+- [x] fire-weather candidates into the shared schema (`pilots/export_cells.R`, `R/ffdi_export.R`; 2026-12-05): domain `australia_fire_weather`, kinds `fire_weather` (92), `fire_weather_abs` (134) and `fire_weather_robust` (60, a candidate with both BARRA-C2 and BARRA-R2 weather); needs `ffdi_exposure_L10.rds` and `ffdi_r2/ffdi_exposure_L10.rds` in the project folder; tested end to end with stand-ins for the other pilots
 - [ ] projections: `kj66` AUST-05i BARPA-R and CCAM, SSP1-2.6 and SSP3-7.0, same code; `toe` added to the metric vocabulary
 
 ### Antarctica

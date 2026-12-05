@@ -4,8 +4,10 @@
 ##
 ## <refugia_dir> is the project folder layout: refugia_candidates_L13.rds,
 ## agcd_exposure_L10.rds, ice_out/ice_exposure_L9.rds,
-## sst_out/sst_exposure_L9.rds, era5_out/era5_exposure_L9.rds and
-## era5_out/icefree_exposure_L13.rds. Writes to <outdir>:
+## sst_out/sst_exposure_L9.rds, era5_out/era5_exposure_L9.rds,
+## era5_out/icefree_exposure_L13.rds, and the fire-weather scoring
+## ffdi_exposure_L10.rds (BARRA-C2) and ffdi_r2/ffdi_exposure_L10.rds (BARRA-R2,
+## for the robust flag) from pilots/australia/ffdi_exposure.R. Writes to <outdir>:
 ##   cells_metrics.csv  long table, one row per cell, variable and metric
 ##   cells_flags.csv    long table, one row per cell and candidate kind
 ##   rules.csv          the candidate rule per domain, in words
@@ -38,6 +40,11 @@ M$agcd <- schema_metrics(e, rbind(
   region_set = "IBRA7", region = "ibra")
 e$thermal_candidate <- e$thermal_candidate %in% TRUE
 F$agcd <- schema_flags(e, c(thermal = "thermal_candidate"), "australia_land", 10, "IBRA7", "ibra")
+
+## Australia, level 10: fire weather (R/ffdi_export.R); robust = a candidate with both weather sources
+fw <- ffdi_schema(readRDS(file.path(dir, "ffdi_exposure_L10.rds")),
+                  readRDS(file.path(dir, "ffdi_r2", "ffdi_exposure_L10.rds")))
+M$fire <- fw$metrics; F$fire <- fw$flags
 
 ## Australia, level 13: water and green persistence, joined flags
 d <- readRDS(file.path(dir, "refugia_candidates_L13.rds"))
@@ -139,12 +146,13 @@ rules <- data.frame(
                   "(summer open-water zone)",
                   "ice-free rock present (rock outcrop v7.3)"),
   region_set = c("IBRA7", "IBRA7", "IBRA7", "trend.ice sector", "trend.ice sector", "ACBR v2"))
+rules <- rbind(rules, fw$rules)
 write.csv(rules, file.path(outdir, "rules.csv"), row.names = FALSE)
 
 ## bridge summary: same quantities for every domain
-main <- data.frame(domain = c("australia_land", "antarctic_sea_ice", "antarctic_ocean", "antarctic_land"),
-                   variable = c("tmax", "ice_days", "summer_sst", "summer_t2m"),
-                   level = c(10, 9, 9, 9))
+main <- data.frame(domain = c("australia_land", "australia_fire_weather", "antarctic_sea_ice", "antarctic_ocean", "antarctic_land"),
+                   variable = c("tmax", "cffdi", "ice_days", "summer_sst", "summer_t2m"),
+                   level = c(10, 10, 9, 9, 9))
 br <- do.call(rbind, lapply(split(flags, list(flags$domain, flags$kind, flags$level), drop = TRUE), function(x) {
   mv <- main[main$domain == x$domain[1], ]
   sn <- metrics[metrics$domain == x$domain[1] & metrics$variable == mv$variable &

@@ -12,7 +12,8 @@
 ## be read across domains: clim, trend_decade, snr, velocity_km_decade,
 ## persistence, dry_ratio, extent, and pct_<metric> for a within-region
 ## percentile. `kind` names the candidate type (water, green, thermal,
-## sea_ice_holdout, sst_holdout, land_holdout).
+## fire_weather, fire_weather_abs, fire_weather_robust, sea_ice_holdout,
+## sst_holdout, land_holdout).
 
 schema_metrics_cols <- c("domain", "source", "period", "level", "cell", "lon", "lat",
                          "region_set", "region", "variable", "metric", "value", "units")
