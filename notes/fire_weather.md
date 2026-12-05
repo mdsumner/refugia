@@ -438,8 +438,12 @@ from the public bucket (`bom-opendata-climate`, `AUS-11`, version `v20250528`, l
 CEMS (`cems-fire-historical-v1`, GEFF on ERA5, CC BY 4.0) has `keetch_byram_drought_index`,
 `drought_factor` and `fire_danger_index` (McArthur Mark 5), reanalysis, consolidated, system
 4.1, 1940 to 2026, at 0.25/0.25 with an area subset. The service allows 3,720 fields a request,
-so `sources/cems_fire.py` asks for one calendar year at a time (1,098 fields). It needs an EWDS
-account, the dataset's licence accepted and the personal access token (`EWDS_KEY`); not yet run.
+so `sources/cems_fire.py` asks for up to three calendar years at a time (3,288 fields; checked
+against the service's public costing endpoint), because the wait in the EWDS queue is per request
+(2026-12-05: 2 minutes for 1979, 49 for 1980). It needs an EWDS account, the dataset's licence
+accepted and the personal access token (`EWDS_KEY`, or the file `~/.ewds_key` so that it stays
+off the command line). Download started 2026-12-05; the dataset's updates stopped on 2026-11-16
+pending a new archive layout at ECMWF, which does not affect 1979-2025.
 `checks/ffdi_cems.py` finds the CEMS variables by long name, aligns the grids and days, and
 reports bias, daily correlation (pooled and per cell), the day offset that best aligns the
 Tasmania-mean series, the correlation of the monthly climatology and of fire-year means, and
