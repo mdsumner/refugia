@@ -334,8 +334,21 @@ Caveats for reading the candidates:
 - Velocity is missing for 19 small island cells (fewer than two neighbours).
 - Level 10 cells hold 1 to 4 AGCD pixels (5 km): regional fire weather, as in "Scale".
 
-Not yet in the shared schema (`pilots/export_cells.R`): its other inputs are not on this
-machine, so the fire block waits until it can be run end to end.
+In the shared schema since 2026-12-05 (`pilots/export_cells.R`, through `ffdi_schema()` in
+`R/ffdi_export.R`): domain `australia_fire_weather`, level 10, IBRA7. Metrics from the
+BARRA-C2 run: `cffdi` (clim, trend_decade, snr, velocity_km_decade and their percentiles),
+`cffdi_rel` (trend_decade, percent of clim, and its percentile), `ffdi_ge25_days` (clim,
+trend_decade, snr), `ffdi_mild` and `ffdi_mild_worst_years` (persistence; the latter with its
+percentile). Three candidate kinds: `fire_weather` (`fire_candidate`, 92), `fire_weather_abs`
+(`fire_candidate_abs`, 134) and `fire_weather_robust` (a candidate with both BARRA-C2 and
+BARRA-R2 weather, 60), with a row each in `rules.csv`. Fire weather is its own domain because
+`bridge_summary.csv` takes one main exposure variable per domain (`cffdi` here; `tmax` for
+`australia_land`); the COG export (`pilots/export_cogs.R`) does not read it. The export needs
+`ffdi_exposure_L10.rds` and `ffdi_r2/ffdi_exposure_L10.rds` in its project folder beside the
+other pilots' outputs. The other inputs are not on this machine, so the whole export was
+tested with stand-ins for them (right columns, six rows each) and the real fire-weather
+scoring: 2,985 flag rows and 13,750 metric rows for fire weather, candidates 92, 134 and 60,
+`snr2_share` 0.063, the same in the parquet files (`sources/cells_parquet.py`).
 
 ## Relative-trend variant (2026-11-29)
 
@@ -535,8 +548,9 @@ intersects two quarter-tails: the 60 cells that are candidates with both are the
 
 ## Open decisions
 
-- Whether the export carries a robust flag (a candidate with both BARRA-C2 and BARRA-R2
-  weather, 60 cells) beside `fire_candidate` (92).
+- Decided 2026-12-05: the export carries a robust flag, `fire_weather_robust` (a candidate
+  with both BARRA-C2 and BARRA-R2 weather, 60 cells), beside `fire_weather` (92) and
+  `fire_weather_abs` (134).
 - Decided 2026-11-29: the fire flag ranks the trend as a share of the climatology
   (`fire_candidate`, 92 cells), because the absolute ranking mostly counts mildness twice;
   the absolute flag stays as `fire_candidate_abs` (134), and both go in the export.
