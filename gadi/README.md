@@ -80,6 +80,18 @@ The full BARRA-R2 run on 2026-11-29 peaked at the 16 GB requested: add
 `data/ffdi_L10_r2/` and `pair.csv`, `pair.nc` to `data/ffdi_r2/`. Then
 `checks/ffdi_barra_r2.R` and, with the CEMS download, `checks/ffdi_cems.py`.
 
+The noon check (2026-12-06) runs the same job on BARRA-C2's hourly weather at 02:00 UTC (12:00
+AEST, as Copernicus CEMS takes it) in place of the daily extremes, again with the main run's
+drought factor; it took 1 hour 15 minutes and 15 SU:
+
+    qsub -P gv90 -l storage=gdata/zv2+gdata/ob53+gdata/jk72 -l mem=24GB -l walltime=04:00:00 \
+      -v FFDI_WEATHER=noon,OUTDIR=/g/data/jk72/$USER/refugia/ffdi_noon,PAIR_WITH=/g/data/jk72/$USER/refugia/ffdi \
+      gadi/ffdi.pbs
+
+Bring back `ffdi_noon/ffdi_025.nc` to `data/ffdi_025_noon.nc`, `L10/` to `data/ffdi_L10_noon/`
+and `pair.csv`, `pair.nc` to `data/ffdi_noon/`; the local steps are in `notes/fire_weather.md`,
+"Noon weather".
+
 ## Sea ice (trend.ice)
 
     qsub -P gv90 -l storage=gdata/jk72 gadi/ice_sums.pbs

@@ -31,7 +31,9 @@ series come from the same code.
   and maximum wind need not fall in the same hour; BoM report BRR-116 calls
   this "can be misleading"). Kept because the projections only have daily
   extremes; trends and percentiles within a cell are less affected than
-  absolute values.
+  absolute values. Measured 2026-12-06 ("Noon weather"): BARRA-C2 weather at
+  12:00 AEST gives FFDI a third lower but a trend of 5.0% of the mean a
+  decade against 5.3%, and the same within-region ranks (Spearman 0.98).
 
 ## Inputs
 
@@ -114,9 +116,11 @@ Road).
    (0.25 deg, daily, 1940 on); seasonal FFDI against the Harris and Lucas
    station set (Mendeley Data `xf5bv3hcvw`, 1973-2017, CC BY 4.0).
 3. BARRA-R2 (12 km) against BARRA-C2 for the same years.
+4. BARRA-C2 weather at 12:00 local time, as CEMS takes it, against the day's extremes.
 
 Set up 2026-11-29 for 2 and 3 (see "Checks: BARRA-R2 and CEMS"); BARRA-R2 done 2026-12-03
-("BARRA-R2 against BARRA-C2"), CEMS 2026-12-06 ("CEMS against ours"); Harris and Lucas not yet.
+("BARRA-R2 against BARRA-C2"), CEMS 2026-12-06 ("CEMS against ours"), noon weather 2026-12-06
+("Noon weather"); Harris and Lucas not yet.
 
 ## Access probe (2026-11-26, checked)
 
@@ -625,7 +629,8 @@ What explains what:
   its trend. Not the drought: the KBDI trends agree (5.2% and 5.0% a decade) and the drought
   factor's are small (0.9% and 0.3%). So the difference is in the temperature, humidity and
   wind: their time of day (noon against the extremes) or the reanalysis (ERA5 against BARRA-C2;
-  BARRA2 is nested in ERA5 but assimilates its own observations at 12 and 4 km).
+  BARRA2 is nested in ERA5 but assimilates its own observations at 12 and 4 km). The noon run
+  ("Noon weather", below) rules out the time of day: it leaves the reanalysis.
 - **KBDI level.** Not explained; ERA5's rain and temperature against AGCD's are the likely
   cause (not tested). The timing and the trend agree.
 
@@ -634,9 +639,93 @@ daily Tasmania means r 0.82 at no offset), the geography of its mean and the tre
 It does not confirm the size of the rise in FFDI (1.2% against 5.3% a decade) or where it is
 largest: the within-region trend ranks the candidate flag uses are unrelated in the two, in the
 west and the east alike. The methods differ by design (time of day, rain rule, drought factor,
-resolution), so CEMS cannot say which trend is right. Two tests can: FFDI from BARRA-C2 weather
-at 12:00 local time (if its trend falls toward CEMS's, the time of day explains the gap), and
-the station-based seasonal FFDI of Harris and Lucas.
+resolution), so CEMS cannot say which trend is right. FFDI from BARRA-C2 weather at 12:00 local
+time tests whether the time of day explains the gap (it does not: "Noon weather"); the
+station-based seasonal FFDI of Harris and Lucas can say which trend is right.
+
+## Noon weather (2026-12-06)
+
+Does the time of day explain why CEMS's FFDI rises a quarter as fast as ours? `gadi/ffdi_daily.py`
+with `FFDI_WEATHER=noon` takes BARRA-C2's hourly `tas`, `hurs` and `sfcWind` at 02:00 UTC in
+place of daily `tasmax`, the minimum of hourly `hurs` and daily `sfcWindmax`. All three are
+instantaneous values on the hour ("time: point"). 02:00 UTC is 12:00 AEST, GEFF's noon for the
+150 E time band, and within 26 minutes of solar noon over the box. The drought factor, land
+pixels and grid are the main run's (`PAIR_WITH`), so differences are the time of day alone.
+GEFF's FFDI of 0 above 1.5 mm of rain is not applied: it does not explain the trend ("CEMS
+against ours").
+
+Checked here first on January 2020 from BOM's public S3 copy: one stamp a day, all at 02:00;
+noon temperature below the daily maximum on every cell-day (by 1.4 deg C on average), noon
+humidity at or above the daily minimum on every cell-day (by 8 points), noon wind 30% below the
+daily maximum (above it on 0.5% of cell-days). A run stops if its folder holds fire years made
+with the other weather, and `gadi/ffdi.pbs` refuses the main folder for it.
+
+    qsub -P gv90 -l storage=gdata/zv2+gdata/ob53+gdata/jk72 -l mem=24GB -l walltime=04:00:00 \
+      -v FFDI_WEATHER=noon,OUTDIR=/g/data/jk72/$USER/refugia/ffdi_noon,PAIR_WITH=/g/data/jk72/$USER/refugia/ffdi \
+      gadi/ffdi.pbs
+
+Job 186130597: 1 hour 15 minutes (about 1.6 minutes a fire year), 15 SU, "Memory Used" 24.0 of
+24 GB (file cache, as for BARRA-R2; 4 GB early in the run). Brought back `ffdi_025.nc` to
+`data/ffdi_025_noon.nc`, `L10/` to `data/ffdi_L10_noon/`, `pair.csv` and `pair.nc` to
+`data/ffdi_noon/`. Then
+
+    python3 -I checks/ffdi_cems.py data/ffdi_025_noon.nc data/cems data/cems_check/ffdi_cems_noon_1980-2025
+    python3 -I checks/ffdi_noon.py data/cems_check/ffdi_cems_1980-2025 data/cems_check/ffdi_cems_noon_1980-2025 \
+      data/ffdi_noon/pair.csv data/ffdi_noon/ffdi_noon
+    Rscript pilots/australia/ffdi_exposure.R data/ffdi_L10_noon data/ffdi_noon
+    Rscript checks/ffdi_barra_r2.R data data/ffdi_noon noon
+
+On the 119 CEMS cells at least half land, 16,802 days (`ffdi_noon_summary.csv`):
+
+| | ours, daily extremes | ours, noon | CEMS |
+|---|---|---|---|
+| FFDI mean | 2.88 | 1.89 | 1.53 |
+| December-February mean | 5.13 | 3.32 | 2.44 |
+| 99th percentile | 15.3 | 9.97 | 7.16 |
+| cell-days at 12 or more | 2.2% | 0.5% | 0.1% |
+| daily r with CEMS, Tasmania means / per cell (median) | 0.82 / 0.72 | 0.85 / 0.75 | |
+| fire-year means r with CEMS | 0.90 | 0.92 | |
+| cumulative FFDI a fire year, Tasmania | 1,052 | 690 | 558 |
+| its trend, % of the mean a decade | 5.3 | 5.0 | 1.2 |
+| per-cell relative trend, median (10th-90th percentile) | 5.0 (3.6-7.1) | 4.6 (3.2-6.7) | 1.8 (-0.2-2.8) |
+| cells rising | 100% | 100% | 86% |
+
+Across cells the relative trends of the two runs of ours agree (r 0.99, Spearman 0.985; 0.995
+in the west, 0.985 in the east), and both are unrelated to CEMS's (Spearman 0.03 daily
+extremes, 0.07 noon; within the west and the east 0.09 and 0.08 for noon).
+
+Per land pixel, 2,965 pixels (`pair.csv`, `ffdi_noon_weather.csv`): noon FFDI is 66% of the
+daily-extremes FFDI (daily r 0.93, median of years); pixel-days at 12 or more fall to 26% and at
+25 or more to 21%. Trends of the Tasmania fire-year means, a decade:
+
+| | daily extremes | noon |
+|---|---|---|
+| temperature (deg C) | +0.24 | +0.23 |
+| relative humidity (points) | -0.71 | -0.66 |
+| wind (km/h) | +0.04 | -0.01 |
+| drought factor | +0.041 (0.9%) | the same |
+| FFDI | +0.153 (5.3%) | +0.094 (5.0%) |
+
+In the FFDI formula (ln FFDI changes by -0.0345 per point of humidity, +0.0338 per deg C,
++0.0234 per km/h, 0.987 per unit of ln drought factor) the fall in humidity carries about three
+times the weight of the rise in temperature, at either time of day; wind adds nothing.
+
+Holdouts at level 10 (`ffdi_barra_noon_summary.csv`): 104 candidates with noon weather against
+92; 69 of the 92 are candidates with both (60 with BARRA-R2; 52 with all three, 15 with only the
+main run). Within-region percentiles agree more than with BARRA-R2: Spearman 0.978 for the
+relative trend and 0.936 for worst-years mild days (BARRA-R2 0.871 and 0.848). Median relative
+trend 4.6% against 4.9% a decade. The kunanyi test cell is a candidate with noon weather too
+(632 against 1,031 a fire year; trend 5.3% against 5.0% a decade).
+
+Reading: the time of day sets the level (noon FFDI a third lower, and most of the way to CEMS's)
+but hardly the trend: 0.3 of the 4.1 points a decade between ours and CEMS (8%). Nor does it
+move the cells: the holdouts and their ranks hold. The gap is therefore between the reanalyses:
+ERA5's noon weather over Tasmania warms or dries less than BARRA-C2's (BARRA-R2, nested in ERA5
+at 12 km, rises faster still: a median 5.6% a decade per level 10 cell against 4.9%). Which is
+right is for the station record: the seasonal FFDI of Harris and Lucas, and the stations' own
+humidity and temperature. A direct test
+of the reanalyses is ERA5's 2 m temperature and humidity at 02:00 UTC over the box against
+BARRA-C2's (not done).
 
 ## Open decisions
 
