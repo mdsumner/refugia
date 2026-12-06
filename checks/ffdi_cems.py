@@ -3,17 +3,23 @@
     python3 checks/ffdi_cems.py OURS_025.nc CEMS_DIR OUT_STEM
 
 OURS_025.nc is from gadi/ffdi_grid025.py (our daily values as means over the AGCD land pixels of
-each 0.25 degree cell); CEMS_DIR holds cems_fire_tasmania_<YYYY>.nc from sources/cems_fire.py.
-Cells at least half land (npix >= 13 of 25), days present in both. The two are independent
-apart from the method: ours is AGCD rain and Tmax for the drought factor and BARRA-C2 weather
-(4 km) for FFDI; CEMS is ERA5 (31 km) throughout. Agreement in seasonal cycle, year-to-year
-variation and trend is the test, not equal values.
+each 0.25 degree cell); CEMS_DIR holds cems_fire_tasmania_<YYYY>.nc and
+cems_fire_tasmania_<FIRST>-<LAST>.nc from sources/cems_fire.py. Cells at least half land
+(npix >= 13 of 25), days present in both. The two are independent apart from the method: ours
+is AGCD rain and Tmax for the drought factor and BARRA-C2 weather (4 km) for FFDI; CEMS is ERA5
+(31 km) throughout. Agreement in seasonal cycle, year-to-year variation and trend is the test,
+not equal values: GEFF takes the weather at 12:00 local time and sets FFDI to 0 on days with
+more than 1.5 mm of rain or with snow (notes/fire_weather.md, "CEMS against ours").
 
 Writes OUT_STEM_summary.csv (per variable: means, bias, daily correlation pooled and per cell,
 the day offset that best aligns the two Tasmania-mean series, correlation of the monthly
-climatology and of fire-year means) and OUT_STEM_cells.csv (per cell: daily correlations, means,
-and cumulative FFDI per fire year, its mean and OLS trend per decade in each). Prints both in
-short.
+climatology and of fire-year means, December-February means, 99th percentiles, and the trend of
+the Tasmania fire-year means as a percent of their mean; for FFDI also the share of days at
+exactly 0 and at 12 or more, and the
+cumulative FFDI's mean, trend and trend relative to the mean over Tasmania, with the correlation
+of the per-cell trends) and OUT_STEM_cells.csv (per cell: daily correlations, means, and
+cumulative FFDI per fire year, its mean, OLS trend per decade and that trend as a percent of
+the mean in each). Prints both in short.
 """
 import glob
 import os
@@ -81,6 +87,8 @@ def main(ours_path, cems_dir, stem):
     full = [y for y in np.unique(fy) if (fy == y).sum() >= 365]   # complete fire years only
     print(f"{len(days)} days in both ({str(days[0])[:10]} to {str(days[-1])[:10]}), "
           f"{len(full)} complete fire years, {int(cells.sum())} cells at least half land")
+    years = np.array(full, dtype=float)
+    summer = np.isin(pd.DatetimeIndex(days).month, [12, 1, 2])
     summary, per_cell = [], {"lat": [], "lon": [], "npix": []}
     ii, jj = np.where(cells)
     per_cell["lat"] = o.lat.values[ii]; per_cell["lon"] = o.lon.values[jj]; per_cell["npix"] = o.npix.values[ii, jj]
@@ -108,22 +116,31 @@ def main(ours_path, cems_dir, stem):
                             r_daily_cell_p90=np.nanpercentile(rc, 90),
                             r_tasmania_lag0=lags[0], best_lag_days=best, r_tasmania_best=lags[best],
                             r_monthly_climatology=np.corrcoef(ca, cb)[0, 1],
-                            r_fire_year_means=np.corrcoef(ya, yb)[0, 1] if len(full) >= 3 else np.nan))
+                            r_fire_year_means=np.corrcoef(ya, yb)[0, 1] if len(full) >= 3 else np.nan,
+                            mean_dec_feb_ours=np.nanmean(a[summer]), mean_dec_feb_cems=np.nanmean(b[summer]),
+                            p99_ours=np.nanpercentile(a, 99), p99_cems=np.nanpercentile(b, 99),
+                            fire_year_mean_trend_pct_decade_ours=100 * ols_decade(ya.values, years) / ya.mean(),
+                            fire_year_mean_trend_pct_decade_cems=100 * ols_decade(yb.values, years) / yb.mean()))
         per_cell[f"r_{v}"] = rc
         per_cell[f"mean_{v}_ours"] = np.nanmean(a, 0); per_cell[f"mean_{v}_cems"] = np.nanmean(b, 0)
         if v == "ffdi":   # cumulative FFDI per fire year, as pilots/australia/ffdi_exposure.R
-            x = np.array(full, dtype=float)
             for tag, arr in (("ours", a), ("cems", b)):
+                summary[-1][f"share_zero_days_{tag}"] = np.mean(arr[ok] == 0)
+                summary[-1][f"share_ge12_days_{tag}"] = np.mean(arr[ok] >= 12)
                 cum = np.stack([np.nansum(arr[fy == y], 0) for y in full])   # (fire year, cell)
                 per_cell[f"cffdi_{tag}"] = cum.mean(0)
-                per_cell[f"cffdi_trend_decade_{tag}"] = np.array([ols_decade(cum[:, j], x) for j in range(cum.shape[1])])
+                per_cell[f"cffdi_trend_decade_{tag}"] = np.array([ols_decade(cum[:, j], years) for j in range(cum.shape[1])])
+                per_cell[f"cffdi_rel_trend_decade_{tag}"] = 100 * per_cell[f"cffdi_trend_decade_{tag}"] / per_cell[f"cffdi_{tag}"]
                 tas = cum.mean(1)
                 summary[-1][f"cffdi_tasmania_{tag}"] = tas.mean()
-                summary[-1][f"cffdi_trend_decade_tasmania_{tag}"] = ols_decade(tas, x)
+                summary[-1][f"cffdi_trend_decade_tasmania_{tag}"] = ols_decade(tas, years)
+                summary[-1][f"cffdi_rel_trend_decade_tasmania_{tag}"] = 100 * ols_decade(tas, years) / tas.mean()
     s = pd.DataFrame(summary); p = pd.DataFrame(per_cell)
     if len(full) >= 3:
         s.loc[s.variable == "ffdi", "r_cell_cffdi_trend"] = np.corrcoef(p.cffdi_trend_decade_ours, p.cffdi_trend_decade_cems)[0, 1]
         s.loc[s.variable == "ffdi", "spearman_cell_cffdi_trend"] = p.cffdi_trend_decade_ours.rank().corr(p.cffdi_trend_decade_cems.rank())
+        s.loc[s.variable == "ffdi", "r_cell_cffdi_rel_trend"] = np.corrcoef(p.cffdi_rel_trend_decade_ours, p.cffdi_rel_trend_decade_cems)[0, 1]
+        s.loc[s.variable == "ffdi", "spearman_cell_cffdi_rel_trend"] = p.cffdi_rel_trend_decade_ours.rank().corr(p.cffdi_rel_trend_decade_cems.rank())
     s.to_csv(stem + "_summary.csv", index=False, float_format="%.4g")
     p.to_csv(stem + "_cells.csv", index=False, float_format="%.4g")
     pd.set_option("display.width", 200)

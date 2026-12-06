@@ -1,6 +1,6 @@
 ---
 title: "Climate refugia pilots: Australia and Antarctica (MVP brief)"
-date: 2026-11-20, updated 2026-12-05
+date: 2026-11-20, updated 2026-12-06
 ---
 
 One pipeline now scores climate holdouts in both terrestrial Australia (Tasmania and the MacDonnell Ranges) and the Australian Antarctic Territory region (sea ice, Southern Ocean surface temperature and ice-free land). It works the same way in both: per-cell sums on S2 cells, trends and velocities computed from those sums, and one holdout rule scored within regions. Since the first brief (20 November) the same machinery also scores fire weather in Tasmania.
@@ -8,7 +8,7 @@ One pipeline now scores climate holdouts in both terrestrial Australia (Tasmania
 - **Australia:** Tmax has warmed by a median 0.12 to 0.25 deg C per decade since 1971, and 45% of cells have a trend at least twice its noise. About 9% of cells pass the thermal holdout rule, and water and green-cover persistence add separate flags.
 - **Antarctica:** summer warming of ice-free land is small and mostly within year-to-year noise; only 15% of cells reach twice the noise. A quarter of cells pass the same rule, many of them because they are cooling.
 - **Station check:** the ERA5 warming in Dronning Maud Land is not in the station records, and North Victoria Land warming is real but overstated. Both caveats are below.
-- **Tasmania fire weather (new):** fire weather has risen in all 995 cells since 1980, by a median 4.9% of its mean a decade, but only 6% of cells have a trend at least twice its noise. 92 cells are fire-weather holdouts, and 60 of them hold with a second, coarser weather source.
+- **Tasmania fire weather (new):** with BoM's BARRA weather, fire weather has risen in all 995 cells since 1980, by a median 4.9% of its mean a decade, but only 6% of cells have a trend at least twice its noise. 92 cells are fire-weather holdouts, and 60 of them hold with a second, coarser BARRA run. Copernicus's fire danger data (CEMS, on ERA5) agrees on the seasons and the bad years but shows a quarter to a third of the rise, and does not agree on which cells rise least.
 
 The pilots are exploratory and not a product: the rule's thresholds (lowest quarter) are a choice, and nothing has been field-validated. The results are written up in [Where the climate holdouts are](index.html).
 
@@ -91,12 +91,13 @@ Values are region medians per land pixel; cumulative FFDI is the mean over 1980-
 **Checks**
 
 - **BARRA-R2 instead of BARRA-C2.** BoM's 12 km reanalysis, with the same drought factor and land pixels, gives daily FFDI that correlates 0.956 with the 4 km run and is about 4% higher, mostly from stronger maximum wind. Cell means correlate 0.966, every trend still rises (5.6% against 4.9% a decade), and within-region rankings agree (0.87 for the trend, 0.85 for the worst-years mild days). Only 60 of the 92 holdouts hold, though (125 with BARRA-R2). The rule needs a cell in two quarter-tails at once, so moderate disagreement in each compounds. The 60 form the robust set.
-- **Copernicus CEMS (GEFF on ERA5, 31 km).** This is an independent implementation on independent weather. The download is in progress. In the first fire year the seasonal cycle matches (r 0.99) and daily Tasmania means correlate 0.80, but CEMS is about 40% lower and its FFDI is exactly 0 on a third of days, a rule still to be identified.
+- **Copernicus CEMS (GEFF on ERA5, 31 km), 1980-2025.** This is an independent implementation on independent weather. It agrees on timing: the seasonal cycle (r 0.99), year-to-year variation (r 0.90) and daily Tasmania means (r 0.82). It also agrees on where fire weather is highest (r 0.82 across cells) and on the drying trend (KBDI +5.0% a decade against our +5.2%). Its FFDI is about half ours, by design: it takes the weather at local noon rather than the day's extremes, and sets FFDI to 0 on any day with more than 1.5 mm of rain (31% of days). But its FFDI rises much less (1.2% of the mean a decade for Tasmania, against our 5.3%), and the cells it ranks as rising least within a region are unrelated to ours. CEMS cannot say which trend is right; FFDI from BARRA at local noon, and the station record, can.
 
 ![BARRA-R2 against BARRA-C2: difference in mean cumulative FFDI, difference in relative trend, and holdouts with each source](figures/fig_ffdi_tasmania_barra_r2.png)
 
 **Caveats**
 
+- **The size of the rise depends on the weather source.** Both BARRA runs give about 5% a decade; CEMS on ERA5 gives a quarter to a third of that and ranks cells differently. The holdouts rest on BARRA.
 - **A daily index.** Daily maximum temperature and wind and daily minimum humidity do not all occur at the same hour.
 - **Regional scale.** Level 10 cells hold one to four AGCD pixels: regional fire weather, not a slope or a gully.
 - **Weather only.** FFDI is a fire-weather index, not a Fire Danger Rating (AFDRS), and says nothing about fuel or fire behaviour.
@@ -165,6 +166,6 @@ The sums pass every gate set so far. The main limits are the Antarctic temperatu
 2. **Micro-scale buffers.** Use the 100 m Ecosystem Inventory temperature and degree days, and REMA terrain, to rank cells inside the macro-scale holdouts.
 3. **Habitat names.** Add the Ecosystem Inventory class names when the lookup table is found, so the habitat make-up of holdouts can be read.
 4. **More Australian regions.** Extend beyond the two pilot areas, and add a hand-checked water exclusion step for each new region.
-5. **Fire weather.** Finish the CEMS comparison, check seasonal FFDI against the station-based record of Harris and Lucas, and run the same code on projections (BARPA-R and CCAM, SSP1-2.6 and SSP3-7.0).
+5. **Fire weather.** Settle the size of the rise: compute FFDI from BARRA at local noon, as CEMS does (if its trend falls toward CEMS's, the time of day explains the gap), and check seasonal FFDI against the station-based record of Harris and Lucas. Then run the same code on projections (BARPA-R and CCAM, SSP1-2.6 and SSP3-7.0).
 6. **Data stores.** Build the full BARRA store, and publish the fire-weather outputs as versioned stores.
 7. **Embeddings, after the MVP.** AlphaEarth annual embeddings (on source.coop, covering Antarctic land) could test whether holdouts differ in surface character from the cells around them. They describe the surface, not the climate, so they add a check rather than a new exposure layer.

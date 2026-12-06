@@ -115,7 +115,8 @@ Road).
    station set (Mendeley Data `xf5bv3hcvw`, 1973-2017, CC BY 4.0).
 3. BARRA-R2 (12 km) against BARRA-C2 for the same years.
 
-Set up 2026-11-29 for 2 and 3 (see "Checks: BARRA-R2 and CEMS"); Harris and Lucas not yet.
+Set up 2026-11-29 for 2 and 3 (see "Checks: BARRA-R2 and CEMS"); BARRA-R2 done 2026-12-03
+("BARRA-R2 against BARRA-C2"), CEMS 2026-12-06 ("CEMS against ours"); Harris and Lucas not yet.
 
 ## Access probe (2026-11-26, checked)
 
@@ -401,7 +402,7 @@ rest pass on velocity alone).
   percentile 0.17 in TSE (0.009 absolute). It and its neighbour to the north (`aa6e73`) are
   TSE's only candidates on the relative trend; the other six pass on velocity.
 
-## Checks: BARRA-R2 and CEMS (2026-11-29, set up; BARRA-R2 done 2026-12-03)
+## Checks: BARRA-R2 and CEMS (2026-11-29, set up; BARRA-R2 done 2026-12-03, CEMS 2026-12-06)
 
 Both are in `gadi/ffdi.pbs`, as `gadi/README.md` says. Every run now also writes
 `ffdi_025.nc`: daily KBDI, drought factor and FFDI as means over the AGCD land pixels in each
@@ -449,7 +450,8 @@ reports bias, daily correlation (pooled and per cell), the day offset that best 
 Tasmania-mean series, the correlation of the monthly climatology and of fire-year means, and
 per-cell cumulative FFDI and its trend in each. Tested on a fake CEMS file made from our own
 2025 values (scaled, noisy and one day late): it recovered the scaling and the one-day offset.
-CEMS's daily time convention is to be read from the real files.
+CEMS's daily time convention is to be read from the real files (done: the real files align
+with ours at no offset; "CEMS against ours").
 
 `checks/ffdi_barra_r2.R` compares the scoring: run `pilots/australia/ffdi_exposure.R` on the
 BARRA-R2 cell sums, then per IBRA region the R2/C2 ratios of climatology and trend, the
@@ -549,6 +551,92 @@ Reading: the fire-weather climatology, its geography, the rising trend everywher
 regional ranking of trends hold with the coarser weather; the 12 km run is about 4% higher
 and its trends about 17% larger. The candidate set is only moderately robust, because it
 intersects two quarter-tails: the 60 cells that are candidates with both are the firmer set.
+
+## CEMS against ours (2026-12-06)
+
+The CEMS download finished at 04:50 UTC on 2026-12-06: calendar years 1979-2025 in 17 files (two
+single years, then three-year requests), 36 MB. Each request waited 47 to 194 minutes in the
+EWDS queue on 2026-12-05 and about 50 overnight; the retrieval itself took 1 to 3 minutes (the
+service's job list). Then
+
+    python3 -I checks/ffdi_cems.py data/ffdi_025.nc data/cems data/cems_check/ffdi_cems_1980-2025
+
+over the 119 cells at least half land and 16,802 days (July 1979 to June 2025, 46 fire years).
+Ours is the BARRA-C2 run. Pairs are ours / CEMS:
+
+| | KBDI | drought factor | FFDI |
+|---|---|---|---|
+| mean | 11.9 / 2.07 | 4.39 / 5.29 | 2.88 / 1.53 |
+| December-February mean | 22.6 / 3.57 | 5.36 / 5.56 | 5.13 / 2.44 |
+| 99th percentile | 78.7 / 17.4 | 8.81 / 7.74 | 15.3 / 7.16 |
+| daily r, pooled | 0.64 | 0.59 | 0.71 |
+| daily r per cell, median (10th-90th percentile) | 0.75 (0.69-0.80) | 0.56 (0.50-0.60) | 0.72 (0.60-0.78) |
+| daily r, Tasmania means (best offset) | 0.90 (0 days) | 0.68 (0 days) | 0.82 (0 days) |
+| monthly climatology r | 0.992 | 0.968 | 0.994 |
+| fire-year means r | 0.88 | 0.87 | 0.90 |
+| trend of the fire-year means, % of the mean a decade | 5.2 / 5.0 | 0.9 / 0.3 | 5.3 / 1.2 |
+
+- FFDI is exactly 0 on 30.7% of CEMS cell-days and never in ours; at least 12 on 2.2% of ours
+  and 0.1% of CEMS. On the CEMS zero days ours averages 1.31.
+- Cumulative FFDI, Tasmania mean: 1,052 a year (ours) and 558 (CEMS), trend +56 and +6.7 a
+  decade (5.3% and 1.2% of the mean).
+- Across cells (`ffdi_cems_1980-2025_cells.csv`) the climatologies agree: cumulative FFDI r 0.82,
+  Spearman 0.85, both higher in the east. The trends do not. The relative trend is a median 5.0%
+  a decade in ours (10th to 90th percentile 3.6 to 7.1; all 119 cells rising) and 1.8% in CEMS
+  (-0.2 to 2.8; 86% rising); across cells r -0.05, Spearman 0.03 (absolute trend r -0.25). Ours
+  rises most in the east (r +0.40 with longitude), CEMS in the west and south (r -0.51 with
+  longitude, -0.38 with latitude). Within the west (31 cells, west of 146 E) and the east (88)
+  Spearman is 0.06 and 0.05, and the lowest quarters share 2 of 8 and 5 of 22 cells, about
+  what chance gives.
+- Five worst fire years (Tasmania mean FFDI): ours 2007, 2008, 2016, 2019, 2013; CEMS 2000,
+  2007, 2001, 1983, 2016.
+
+How GEFF differs, from its code (`src/geff.f90` in
+[ecmwf-projects/geff](https://github.com/ecmwf-projects/geff/blob/77bee78eb0d36115550b264d0e03c57d99b80617/src/geff.f90#L918-L992),
+lines 918-992, commit 77bee78) and the CEMS user guide:
+
+1. **Weather at 12:00 local solar time**, a collage of ERA5 hours (user guide; Vitolo et al.
+   2020), where ours uses BARRA-C2's daily maximum temperature, daily minimum of hourly
+   humidity and daily maximum 10 m wind. All three make ours higher.
+2. **FFDI set to 0 on any day with more than 1.5 mm of rain or with snow** (lines 988-990).
+3. **Drought factor by Noble et al. (1980)**, without Griffiths' limit, with days since rain
+   counted from days of 5 mm or more and the day's own rain where Noble has the last rain
+   event's. With KBDI near 0 it levels off at 0.191 (KBDI + 104) / 3.52, about 5.6, after a dry
+   spell, but reaches 0.191 (KBDI + 104) / 2.52, about 7.9, on the first dry day after a day of
+   5 mm or more. Both hold in the data: with KBDI below 1 the largest drought factor is 7.96,
+   with KBDI 1 to 5 it is 8.26, the formula's bounds. Of the cell-days with KBDI below 1 and a
+   drought factor above 6.4 (5.8%), 96% follow a CEMS zero-FFDI day (41% of the others), and
+   their FFDI averages 2.44 against 0.85: GEFF's fire danger rises on the first dry day after
+   heavy rain.
+4. **KBDI after Crane (1982)**, in mm (0 to 203.2), from ERA5 rain and daily maximum
+   temperature and a rain climatology; rain lowers it only beyond 5 mm after a dry day.
+5. **ERA5 at about 31 km**, delivered on the 0.25 degree grid.
+
+The code is today's; system 4.1 was produced with an earlier version, but the bounds in 3 hold
+exactly in the data.
+
+What explains what:
+
+- **Level.** The zero rule takes 31% of days to 0, where ours averages 1.31: 0.40 of the 1.35
+  gap in the mean. On the other days CEMS is 0.60 of ours, from the noon weather against the
+  day's extremes and ERA5's smoothing. The drought factor works the other way (CEMS +0.9).
+- **Trend.** Not the zero rule: on the days CEMS is not 0, ours rises 5.8% a decade and CEMS
+  1.2%, and CEMS's share of zero days falls by 0.5 percentage points a decade, which would raise
+  its trend. Not the drought: the KBDI trends agree (5.2% and 5.0% a decade) and the drought
+  factor's are small (0.9% and 0.3%). So the difference is in the temperature, humidity and
+  wind: their time of day (noon against the extremes) or the reanalysis (ERA5 against BARRA-C2;
+  BARRA2 is nested in ERA5 but assimilates its own observations at 12 and 4 km).
+- **KBDI level.** Not explained; ERA5's rain and temperature against AGCD's are the likely
+  cause (not tested). The timing and the trend agree.
+
+Reading: CEMS confirms the timing of our fire weather (seasons r 0.99, year-to-year r 0.90,
+daily Tasmania means r 0.82 at no offset), the geography of its mean and the trend in drought.
+It does not confirm the size of the rise in FFDI (1.2% against 5.3% a decade) or where it is
+largest: the within-region trend ranks the candidate flag uses are unrelated in the two, in the
+west and the east alike. The methods differ by design (time of day, rain rule, drought factor,
+resolution), so CEMS cannot say which trend is right. Two tests can: FFDI from BARRA-C2 weather
+at 12:00 local time (if its trend falls toward CEMS's, the time of day explains the gap), and
+the station-based seasonal FFDI of Harris and Lucas.
 
 ## Open decisions
 
