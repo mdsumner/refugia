@@ -6,10 +6,16 @@ Literature and protected-area comparison tables, one per pilot.
 
 - `checks/ffdi_cems.py <ffdi_025.nc> <cems_dir> <out_stem>`: KBDI, drought factor and
   FFDI against Copernicus CEMS (`sources/cems_fire.py` downloads it).
-- `checks/ffdi_barra_r2.R [c2_dir] [r2_dir]`: the scoring with BARRA-R2 weather against
-  BARRA-C2.
+- `checks/ffdi_barra_r2.R [c2_dir] [r2_dir] [label]`: the scoring with BARRA-R2 weather
+  against BARRA-C2, or any second run (label `noon` for the weather at noon).
+- `checks/ffdi_noon.py <main_stem> <noon_stem> <pair.csv> <out_stem>`: FFDI from the weather
+  at noon against the daily extremes and CEMS (2026-12-06).
+- `checks/ffdi_stations.py <harris_lucas.nc> <ffdi_points.csv> <cems_dir> <out_stem>`:
+  seasonal FFDI and its inputs at the Tasmanian stations of Harris and Lucas (2019) against
+  our runs and CEMS (2026-12-06; stations in `checks/harris_lucas_stations.csv`).
 
-Both are described in `notes/fire_weather.md`, "Checks: BARRA-R2 and CEMS".
+Described in `notes/fire_weather.md`: "Checks: BARRA-R2 and CEMS", "CEMS against ours",
+"Noon weather" and "Stations".
 
 ## ASPAs (Antarctic land and sea, 2026-11-20)
 
