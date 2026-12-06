@@ -57,16 +57,16 @@ def main(points, out, *dirs):
                                                      for p, (i, j, dist) in zip(pts.itertuples(), where)))
         for f in files:
             fy = int(re.search(r"ffdi_fy(\d{4})", f).group(1))
-            with xr.open_dataset(f) as ds:
-                for p, (i, j, dist) in zip(pts.itertuples(), where):
-                    box = ds[VARS].isel(lat=slice(max(i - 1, 0), i + 2), lon=slice(max(j - 1, 0), j + 2)).load()
-                    near = ds[VARS].isel(lat=i, lon=j).load()
-                    for kind, x in (("nearest", near), ("mean3x3", box.mean(["lat", "lon"]))):
-                        t = x.to_dataframe()[VARS].reset_index()
-                        t.insert(0, "kind", kind); t.insert(0, "station", p.station); t.insert(0, "run", run)
-                        t["fire_year"] = fy; t["weather"] = weather
-                        t["pixel_lat"], t["pixel_lon"], t["pixel_km"] = lat[i], lon[j], dist
-                        rows.append(t)
+            with xr.open_dataset(f) as ds:   # read once, then index in memory: reading a pixel at a
+                ds = ds[VARS].load()          # time decompressed the whole file for each
+            for p, (i, j, dist) in zip(pts.itertuples(), where):
+                box = ds.isel(lat=slice(max(i - 1, 0), i + 2), lon=slice(max(j - 1, 0), j + 2))
+                for kind, x in (("nearest", ds.isel(lat=i, lon=j)), ("mean3x3", box.mean(["lat", "lon"]))):
+                    t = x.to_dataframe()[VARS].reset_index()
+                    t.insert(0, "kind", kind); t.insert(0, "station", p.station); t.insert(0, "run", run)
+                    t["fire_year"] = fy; t["weather"] = weather
+                    t["pixel_lat"], t["pixel_lon"], t["pixel_km"] = lat[i], lon[j], dist
+                    rows.append(t)
         log(run, f"{len(files)} fire years")
     t = pd.concat(rows, ignore_index=True)
     write_atomic(out, lambda p: t.to_csv(p, index=False, float_format="%.5g"))
