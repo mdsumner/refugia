@@ -35,6 +35,11 @@
 ## run reuses that run's KBDI and drought factor (a link, so differences are the weather alone)
 ## and finishes with gadi/ffdi_pair.py, writing $OUTDIR/pair.csv and pair.nc.
 ##
+## Weather at 12:00 local time (02:00 UTC), as Copernicus CEMS takes it, against the main run's
+## daily extremes, with the same drought factor:
+##
+##   qsub -P gv90 -l storage=gdata/zv2+gdata/ob53+gdata/jk72 -l mem=24GB -v FFDI_WEATHER=noon,OUTDIR=/g/data/jk72/$USER/refugia/ffdi_noon,PAIR_WITH=/g/data/jk72/$USER/refugia/ffdi gadi/ffdi.pbs
+##
 ## PYENV=sif (default) uses python3 in the GDAL container (xclim since 2026-11-27); PYENV=xp65
 ## uses NCI's shared analysis3 conda environment instead (add +gdata/xp65 to storage). The two
 ## give identical output (gadi/ffdi_compare.py); the probe says which are ready.
@@ -47,6 +52,10 @@ PAIR_WITH=${PAIR_WITH:-}
 OUTDIR=${OUTDIR:-/g/data/jk72/$USER/refugia/ffdi}
 FIRST=${FIRST:-1980}; LAST=${LAST:-2025}; SPINUP=${SPINUP:-1970}
 PYENV=${PYENV:-sif}
+FFDI_WEATHER=${FFDI_WEATHER:-daily}
+if [ "$FFDI_WEATHER" != daily ] && [ "$OUTDIR" = "/g/data/jk72/$USER/refugia/ffdi" ]; then
+  echo "FFDI_WEATHER=$FFDI_WEATHER needs its own OUTDIR, not the main run's $OUTDIR" >&2; exit 1
+fi
 SIF=${SIF:-/g/data/jk72/$USER/sif_lib/gdal-r-python-extras_latest.sif}
 mkdir -p "$OUTDIR/daily" "$OUTDIR/L10"
 JOB=${PBS_JOBID:-$$}; LOCK="$OUTDIR/.running"
@@ -66,13 +75,14 @@ module load singularity
 # only the container's own R and python libraries, not ~/R or ~/.local
 export SINGULARITYENV_R_LIBS_USER=/nonexistent SINGULARITYENV_R_LIBS= SINGULARITYENV_PYTHONNOUSERSITE=1
 export FFDI_LAND_DIR=$LAND_DIR SINGULARITYENV_FFDI_LAND_DIR=$LAND_DIR
+export FFDI_WEATHER SINGULARITYENV_FFDI_WEATHER=$FFDI_WEATHER
 if [ -n "$PAIR_WITH" ]; then   # share the reference run's drought factor
   k="$PAIR_WITH/daily/kbdi_df_${SPINUP}_${LAST}.nc"
   [ -f "$k" ] || { echo "PAIR_WITH has no $k" >&2; exit 1; }
   [ -e "$OUTDIR/daily/$(basename "$k")" ] || ln -s "$k" "$OUTDIR/daily/"
 fi
 
-echo "stage 1 $(date -Is): fire years $FIRST-$LAST, KBDI spin-up from $SPINUP, PYENV=$PYENV, weather $BARRA_DIR, land $LAND_DIR"
+echo "stage 1 $(date -Is): fire years $FIRST-$LAST, KBDI spin-up from $SPINUP, PYENV=$PYENV, weather $BARRA_DIR ($FFDI_WEATHER), land $LAND_DIR"
 if [ "$PYENV" = xp65 ]; then
   module use /g/data/xp65/public/modules
   module load conda/analysis3

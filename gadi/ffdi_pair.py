@@ -1,4 +1,5 @@
-"""Compare two daily FFDI runs pixel by pixel, such as BARRA-R2 against BARRA-C2 weather.
+"""Compare two daily FFDI runs pixel by pixel, such as BARRA-R2 against BARRA-C2 weather, or
+weather at noon against the day's extremes (FFDI_WEATHER=noon in gadi/ffdi_daily.py).
 
     python3 gadi/ffdi_pair.py DIR_A DIR_B OUT_STEM
 
@@ -33,7 +34,9 @@ def fire_years(d):
 
 
 def source(ds):
-    return ds.attrs.get("source", "?").split(" ")[0]
+    """BARRA-C2 or BARRA-R2, with " noon" for a run with FFDI_WEATHER=noon."""
+    w = ds.attrs.get("weather", "daily")
+    return ds.attrs.get("source", "?").split(" ")[0] + ("" if w == "daily" else f" {w}")
 
 
 def main(dir_a, dir_b, stem):

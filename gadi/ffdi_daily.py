@@ -25,6 +25,15 @@ SPINUP     first calendar year of AGCD used to spin up KBDI (default 1970)
 The land mask comes from environment variable FFDI_LAND_DIR if set, otherwise BARRA_DIR: set it
 to the BARRA-C2 folder for a BARRA-R2 run, so that both cover the same pixels.
 
+Environment variable FFDI_WEATHER=noon (default daily) takes the weather at 12:00 local time
+instead, as Copernicus CEMS (GEFF) does: BARRA2 hourly tas, hurs and sfcWind, which are
+instantaneous values on the hour, at 02:00 UTC. That is 12:00 Australian Eastern Standard Time,
+GEFF's noon for the 150 E time band, and within 26 minutes of solar noon over the box (02:04 UTC
+at 149 E, 02:26 at 143.5 E). The variables keep their names (tasmax, hursmin, sfcwindmax) so the
+other scripts read them unchanged; their long_name and the file's weather attribute say noon.
+Write it to its own OUTDIR: a run stops if OUTDIR holds a fire year made with the other weather.
+The drought factor is unchanged, and so is the rain: GEFF's FFDI of 0 above 1.5 mm is not applied.
+
 Days are calendar dates. AGCD stamps a day at 09:00 (rain is the 24 h to 9 am); BARRA2 days
 are UTC (10 am to 10 am AEST, so the afternoon humidity minimum falls inside one day). The
 offsets are under a day and are not corrected.
@@ -36,6 +45,7 @@ import sys
 import time
 
 import numpy as np
+import pandas as pd
 import xarray as xr
 
 try:  # xclim < 1.0
@@ -53,6 +63,8 @@ MARGIN = 0.25                              # extra BARRA2 border (deg) for inter
                                            # one grid step of BARRA-R2 (0.11 deg) outside the box
 AGCD_FILE = {"precip": "precip/total/r005/01day/agcd_v1_precip_total_r005_daily_{y}.nc",
              "tmax": "tmax/mean/r005/01day/agcd_v1_tmax_mean_r005_daily_{y}.nc"}
+WEATHER = os.environ.get("FFDI_WEATHER") or "daily"   # daily (extremes) or noon
+NOON_UTC = 2                               # hour (UTC) of 12:00 AEST, for FFDI_WEATHER=noon
 
 
 def as_dates(da):
@@ -104,7 +116,7 @@ def barra_name(barra_dir):
     return os.path.basename(os.path.dirname(os.path.normpath(barra_dir)))
 
 
-def barra_month(barra_dir, freq, var, ym):
+def barra_month(barra_dir, freq, var, ym, hour=None):
     # the same layout for BARRA-C2 (AUST-04) and BARRA-R2 (AUS-11); only the domain and name differ
     pat = os.path.join(barra_dir, freq, var, "v*", f"{var}_*_{freq}_{ym}-{ym}.nc")
     files = sorted(glob.glob(pat))
@@ -114,15 +126,29 @@ def barra_month(barra_dir, freq, var, ym):
     # latest version folder; drop the scalar coordinates (height 1.5 m for tasmax and hurs, 10 m
     # for sfcWindmax, crs, model level), which conflict when the variables share one dataset
     with xr.open_dataset(files[-1]) as ds:
-        return (ds[var].reset_coords(drop=True).sortby("lat")
+        da = ds[var].reset_coords(drop=True)
+        if hour is not None:   # the value at hour:00 UTC each day, chosen before reading
+            t = da.time.dt.round("min")   # stamps in days since 1949 decode a little off the hour
+            keep = np.flatnonzero(((t.dt.hour == hour) & (t.dt.minute == 0)).values)
+            ndays = pd.Period(f"{ym[:4]}-{ym[4:]}").days_in_month
+            if keep.size != ndays:
+                raise ValueError(f"{os.path.basename(files[-1])}: {keep.size} stamps at {hour:02d}:00 UTC "
+                                 f"for {ndays} days")
+            da = da.isel(time=keep)
+        return (da.sortby("lat")
                 .sel(lat=slice(lat0 - MARGIN, lat1 + MARGIN), lon=slice(lon0 - MARGIN, lon1 + MARGIN))
                 .load())
 
 
-def barra_fire_year(barra_dir, fy):
+def barra_fire_year(barra_dir, fy, weather="daily"):
     months = [f"{fy - 1}{m:02d}" for m in range(7, 13)] + [f"{fy}{m:02d}" for m in range(1, 7)]
     tx, ws, rh = [], [], []
     for ym in months:
+        if weather == "noon":
+            tx.append(barra_month(barra_dir, "1hr", "tas", ym, NOON_UTC))
+            ws.append(barra_month(barra_dir, "1hr", "sfcWind", ym, NOON_UTC))
+            rh.append(barra_month(barra_dir, "1hr", "hurs", ym, NOON_UTC))
+            continue
         tx.append(barra_month(barra_dir, "day", "tasmax", ym))
         ws.append(barra_month(barra_dir, "day", "sfcWindmax", ym))
         rh.append(barra_month(barra_dir, "1hr", "hurs", ym).resample(time="1D").min())
@@ -152,18 +178,24 @@ def land_mask(barra_dir, grid):
 
 def main(agcd_dir, barra_dir, outdir, first=1980, last=2025, spinup=1970):
     first, last, spinup = int(first), int(last), int(spinup)
+    if WEATHER not in ("daily", "noon"):
+        sys.exit(f"FFDI_WEATHER is {WEATHER!r}: use daily or noon")
     os.makedirs(outdir, exist_ok=True)
     d = drought(agcd_dir, barra_dir, outdir, spinup, last)
     grid = dict(lat=d.lat, lon=d.lon)
     land = land_mask(land_dir(barra_dir), grid)
-    log(f"{barra_name(barra_dir)} weather; land pixels {int(land.sum())} of {land.size} "
+    log(f"{barra_name(barra_dir)} weather ({WEATHER}); land pixels {int(land.sum())} of {land.size} "
         f"({barra_name(land_dir(barra_dir))} land fraction)")
     for fy in range(first, last + 1):
         path = os.path.join(outdir, f"ffdi_fy{fy}.nc")
-        if existing(path) is not None:
+        e = existing(path)
+        if e is not None:   # files from before FFDI_WEATHER carry no weather attribute: daily
+            if e.attrs.get("weather", "daily") != WEATHER:
+                sys.exit(f"{path} was made with {e.attrs.get('weather', 'daily')} weather, this run is "
+                         f"{WEATHER}: give each its own OUTDIR")
             continue
         t0 = time.time()
-        tx, ws, rh = barra_fire_year(barra_dir, fy)
+        tx, ws, rh = barra_fire_year(barra_dir, fy, WEATHER)
         days = d.time.sel(time=slice(f"{fy - 1}-07-01", f"{fy}-06-30"))
         tx, ws, rh = (v.interp(**grid, method="linear").reindex(time=days) for v in (tx, ws, rh))
         df = d.drought_factor.sel(time=days)
@@ -176,9 +208,18 @@ def main(agcd_dir, barra_dir, outdir, first=1980, last=2025, spinup=1970):
                           "hursmin": rh.where(land).assign_attrs(units="%"),
                           "sfcwindmax": ws.where(land).assign_attrs(units="km/h"),
                           "pr": d.pr.sel(time=days).where(land).assign_attrs(units="mm/d")}).astype("float32")
+        if WEATHER == "noon":   # same names, so gadi/ffdi_pair.py and the rest read them unchanged
+            at = f"at {NOON_UTC:02d}:00 UTC (12:00 AEST)"
+            out["tasmax"].attrs["long_name"] = f"air temperature (1.5 m) {at}, not the daily maximum"
+            out["hursmin"].attrs["long_name"] = f"relative humidity (1.5 m) {at}, not the daily minimum"
+            out["sfcwindmax"].attrs["long_name"] = f"wind speed (10 m) {at}, not the daily maximum"
+        weather = (f"hourly tas, hurs and sfcWind at {NOON_UTC:02d}:00 UTC (12:00 AEST)" if WEATHER == "noon"
+                   else "daily tasmax and sfcWindmax, minimum of hourly hurs")
         out.attrs.update(
-            title=f"Daily McArthur FFDI (Mk5), fire year {fy} (1 July {fy - 1} to 30 June {fy})",
-            source=f"{barra_name(barra_dir)} (BoM) daily tasmax and sfcWindmax, minimum of hourly hurs, "
+            title=f"Daily McArthur FFDI (Mk5), fire year {fy} (1 July {fy - 1} to 30 June {fy})"
+                  + (", weather at 12:00 local time" if WEATHER == "noon" else ""),
+            weather=WEATHER,
+            source=f"{barra_name(barra_dir)} (BoM) {weather}, "
                    "bilinear to the AGCD r005 grid; drought factor from AGCD v1-0-4 precip and tmax; "
                    f"land from {barra_name(land_dir(barra_dir))} sftlf >= 50%",
             method="xclim mcarthur_forest_fire_danger_index, griffiths_drought_factor, "
