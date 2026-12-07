@@ -27,7 +27,7 @@ from desk research on 2026-11-26, to check when used.
 | CORDEX-CMIP6 bias-adjusted `AUST-05i` (ACS) | daily `tasmax`, `pr`, `hursmin`, `sfcWindmax`, 1960-2099 | projected FFDI, time of emergence | NCI `kj66` (BoM, CSIRO, UQ-DEC) and `ia39` (NARCliM2.0, newer) |
 | NCRA bushfire layers | days above FFDI 50 and 75 at global warming levels | comparison | NCI `/g/data/ia39/ncra/bushfire/`; code `AusClimateService/hazard_fire` |
 | Copernicus CEMS `cems-fire-historical-v1`, 0.25 deg, 1940 on | KBDI, drought factor, Canadian FWI | check | Copernicus EWDS, CC BY |
-| Harris and Lucas station FFDI, 39 stations, 1973-2017 | seasonal FFDI | check | Mendeley Data `xf5bv3hcvw`, CC BY 4.0 |
+| Harris and Lucas station FFDI, 39 stations, 1973-2017 | seasonal FFDI | check (used 2026-12-06: Hobart and Launceston Airport) | Mendeley Data `xf5bv3hcvw` v2, CC BY 4.0 |
 
 ## Australia, coast and sea
 

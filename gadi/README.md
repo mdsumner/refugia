@@ -92,6 +92,14 @@ Bring back `ffdi_noon/ffdi_025.nc` to `data/ffdi_025_noon.nc`, `L10/` to `data/f
 and `pair.csv`, `pair.nc` to `data/ffdi_noon/`; the local steps are in `notes/fire_weather.md`,
 "Noon weather".
 
+The station check (2026-12-06) takes each run's daily values at the Tasmanian stations of
+Harris and Lucas (`checks/harris_lucas_stations.csv`), about a minute:
+
+    qsub -P gv90 -l storage=gdata/jk72 gadi/ffdi_points.pbs
+
+Bring back `stations/ffdi_points.csv` to `data/harris_lucas/`; the rest is
+`checks/ffdi_stations.py` (`notes/fire_weather.md`, "Stations").
+
 ## Sea ice (trend.ice)
 
     qsub -P gv90 -l storage=gdata/jk72 gadi/ice_sums.pbs

@@ -120,7 +120,7 @@ Road).
 
 Set up 2026-11-29 for 2 and 3 (see "Checks: BARRA-R2 and CEMS"); BARRA-R2 done 2026-12-03
 ("BARRA-R2 against BARRA-C2"), CEMS 2026-12-06 ("CEMS against ours"), noon weather 2026-12-06
-("Noon weather"); Harris and Lucas not yet.
+("Noon weather"); Harris and Lucas 2026-12-06 ("Stations").
 
 ## Access probe (2026-11-26, checked)
 
@@ -641,7 +641,8 @@ largest: the within-region trend ranks the candidate flag uses are unrelated in 
 west and the east alike. The methods differ by design (time of day, rain rule, drought factor,
 resolution), so CEMS cannot say which trend is right. FFDI from BARRA-C2 weather at 12:00 local
 time tests whether the time of day explains the gap (it does not: "Noon weather"); the
-station-based seasonal FFDI of Harris and Lucas can say which trend is right.
+station-based seasonal FFDI of Harris and Lucas can say which trend is right (it splits:
+"Stations").
 
 ## Noon weather (2026-12-06)
 
@@ -725,7 +726,88 @@ at 12 km, rises faster still: a median 5.6% a decade per level 10 cell against 4
 right is for the station record: the seasonal FFDI of Harris and Lucas, and the stations' own
 humidity and temperature. A direct test
 of the reanalyses is ERA5's 2 m temperature and humidity at 02:00 UTC over the box against
-BARRA-C2's (not done).
+BARRA-C2's (not done). The station check is in "Stations", below.
+
+## Stations (2026-12-06)
+
+Harris and Lucas (2019, PLOS ONE, doi:10.1371/journal.pone.0222328), Mendeley Data
+`xf5bv3hcvw` version 2 (CC BY 4.0): one NetCDF-3 file, `data/harris_lucas/harris_lucas_2019_ffdi.nc`
+(795 kB, not in git). Per station and season (DJF, MAM, JJA, SON, DJF labelled by its January,
+as the paper says), the 10th to 97th percentiles of daily FFDI and the season's top and bottom,
+the number of observations, and the seasonal mean, variance and skew of its inputs, with rain
+total and rain days. No station names; the coordinates match the paper's Table 1. Their FFDI uses
+the daily maximum temperature and the relative humidity and wind at 15:00 local time, and the
+Griffiths drought factor from KBDI on 9 am rain (Lucas 2010); FFDI90 is homogenised for changes
+in wind measurement, the inputs are not. The file reproduces the paper's Table 4 FFDI90 trends,
+1973-2017, at both Tasmanian stations to within 0.07 points a decade (autumn exactly).
+
+Two of the 39 stations are in Tasmania: Hobart (-42.89, 147.33) and Launceston Airport (-41.54,
+147.20). `gadi/ffdi_points.pbs` (job 186140490, 1.4 minutes, 0.09 SU) runs
+`gadi/ffdi_points.py`: each run's daily values at the nearest land pixel (2.9 km from Hobart, 1.7
+km from Launceston) and the mean of the land pixels in the 3 x 3 around it. A first try on a
+login node read every file four times and was stopped before the CPU limit. Brought back
+`stations/ffdi_points.csv` to `data/harris_lucas/`, then
+
+    python3 -I checks/ffdi_stations.py data/harris_lucas/harris_lucas_2019_ffdi.nc \
+      data/harris_lucas/ffdi_points.csv data/cems data/harris_lucas/ffdi_stations
+
+Seasons SON 1979 to MAM 2017; "year" is the mean of the four seasons December to November, 1980
+to 2016 (37 at Hobart, 35 at Launceston, which misses seasons in 1985 and 2008). The station
+seasons align with ours at no offset: seasonal Tmax r 0.994 and 0.996 and rain r 0.975 and
+0.976, against rain r 0.00 to 0.21 a year either way. CEMS is the nearest 0.25 degree cell (14
+and 6 km away).
+
+FFDI90, year (`ffdi_stations_summary.csv`):
+
+| | Hobart | Launceston Airport |
+|---|---|---|
+| mean: station / ours / noon / CEMS | 7.8 / 7.5 / 4.7 / 3.6 | 8.2 / 9.3 / 5.9 / 3.6 |
+| r with the station: ours / noon / BARRA-R2 / CEMS | 0.83 / 0.80 / 0.80 / 0.79 | 0.83 / 0.85 / 0.79 / 0.71 |
+| trend, % of the mean a decade (2 sigma): station | +7.4 (4.9) | +1.2 (5.6) |
+| ours | +7.7 (5.1) | +6.5 (4.7) |
+| noon | +7.7 (5.0) | +6.2 (4.6) |
+| BARRA-R2 | +8.2 (5.1) | +7.8 (5.0) |
+| CEMS | +3.4 (3.0) | -0.9 (4.0) |
+| paired difference from the station (2 sigma): ours | +0.3 (3.3) | **+5.3 (2.6)** |
+| noon | +0.3 (3.6) | **+5.0 (2.4)** |
+| BARRA-R2 | +0.8 (3.6) | **+6.6 (2.8)** |
+| CEMS | **-4.0 (3.3)** | -2.2 (3.9) |
+
+The paired difference is the trend of (source / its mean - station / its mean), so the weather
+the two share cancels; bold where it exceeds its 2-sigma interval (which assumes independent
+years). The 3 x 3 mean changes our year trend by at most 0.5 (seasons by up to 1.2). FFDI50 tells the same story with smaller
+gaps: ours against the station +0.4 (2.4) and +1.9 (2.9), CEMS -4.1 (2.9) and -3.6 (3.7). By
+season, Launceston's gap is in summer (+6.8 (3.4)) and autumn (+4.8 (3.6)).
+
+Inputs, year means, trend a decade (2 sigma); station at 15:00, ours the daily extreme (noon
+in brackets):
+
+| | Hobart station | ours | Launceston station | ours |
+|---|---|---|---|---|
+| Tmax (deg C) | +0.23 (0.14) | +0.36 (+0.33) | +0.30 (0.15) | +0.30 (+0.26) |
+| relative humidity (points) | -1.26 (0.52) | -1.58 (-1.57) | -0.74 (0.65) | -1.06 (-0.97) |
+| wind (km/h) | +1.20 (0.35) | +0.16 (+0.11) | +0.93 (0.35) | +0.07 (-0.06) |
+| drought factor | +0.06 (0.16) | -0.02 | -0.09 (0.15) | -0.05 |
+| rain (mm a season) | +1.6 (8.3) | +3.7 | +7.6 (8.3) | +3.3 |
+
+Ours minus station by nine-year block: at Launceston FFDI90 is 10.8% below the station in
+1980-1988 and level with or above it from 1989 (the largest before/after split is at 1992), so
+the gap is more a shift around 1990 than a steady drift; station wind also gains about 2 km/h on
+BARRA's around 2007 (possibly an instrument change; FFDI90 is homogenised for such changes, the
+wind statistics are not). At Hobart the FFDI90 difference moves about by block (-2, -1, +7 and -1%)
+without a lasting shift.
+
+Reading: the station record neither confirms nor rejects either reanalysis for Tasmania. At
+Hobart it matches ours and CEMS's rise is significantly too small; at Launceston CEMS matches
+and ours is significantly too large, mostly from a shift around 1990 that could be in the
+station or in BARRA's early years. Averaged over the two, FFDI90 rises 4.3% of its mean a
+decade at the stations, 7.1% in ours and 1.2% in CEMS: the truth here is probably between, and
+ours on the high side. The drying behind our rise is real: station afternoon humidity falls 1.3
+and 0.7 points a decade, against BARRA's 1.6 and 1.1, and Tmax rises 0.23 and 0.30 deg C,
+against 0.36 and 0.30. The levels match ours (FFDI90 7.8 and 8.2 against 7.5 and 9.3), as they
+should: the station method, Tmax with 15:00 humidity and wind, is close to our daily extremes.
+Two stations, both in the east, cannot settle the island: more stations
+with 3 pm humidity and wind would.
 
 ## Open decisions
 

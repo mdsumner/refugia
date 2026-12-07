@@ -1,0 +1,24 @@
+#!/bin/bash
+#PBS -q normal
+#PBS -l ncpus=1
+#PBS -l mem=8GB
+#PBS -l walltime=01:00:00
+#PBS -l wd
+#PBS -j oe
+#PBS -N refugia-points
+## Daily FFDI of the main, noon and BARRA-R2 runs at the Tasmanian stations of Harris and Lucas
+## (gadi/ffdi_points.py, checks/harris_lucas_stations.csv). From a clone of refugia on Gadi:
+##
+##   qsub -P gv90 -l storage=gdata/jk72 gadi/ffdi_points.pbs
+##
+## Writes $R/stations/ffdi_points.csv (a few MB: bring it back to data/harris_lucas/). Runs whose
+## folder is missing are left out.
+set -eo pipefail
+R=${R:-/g/data/jk72/$USER/refugia}
+SIF=${SIF:-/g/data/jk72/$USER/sif_lib/gdal-r-python-extras_latest.sif}
+dirs=(); for r in ffdi ffdi_noon ffdi_r2; do [ -d "$R/$r/daily" ] && dirs+=("$R/$r/daily"); done
+mkdir -p "$R/stations"
+module load singularity
+export SINGULARITYENV_PYTHONNOUSERSITE=1 SINGULARITYENV_OMP_NUM_THREADS=1 OMP_NUM_THREADS=1
+singularity exec -B /g/data "$SIF" python3 gadi/ffdi_points.py checks/harris_lucas_stations.csv \
+  "$R/stations/ffdi_points.csv" "${dirs[@]}"
