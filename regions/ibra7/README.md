@@ -5,6 +5,13 @@ root with `python3 -I regions/fetch_ibra7.py`; standard library only).
 
 - `ibra7_regions_pilot.geojson`: 10 IBRA 7 regions
 - `ibra7_subregions_pilot.geojson`: 13 IBRA 7 subregions of those regions
+- `ibra7_regions_national.geojson`: all 89 IBRA 7 regions, fetched 2026-12-08 with
+  `python3 -I regions/fetch_ibra7.py regions/ibra7 --all --offset 0.001`, which also writes
+  `ibra7_subregions_national.geojson` (419 subregions, 14 MB; not in git). The server simplifies
+  the geometry to within 0.001 deg (about 100 m) and coordinates are rounded to 4 decimal places.
+  Areas: 88 of 89 regions within 0.5% of `HECTARES` (COS, Coral Sea islets, -2.1%); 411 of 419
+  subregions (SEQ14, Moreton Bay islands, -20%); 7,703,997 km2 in all. For 8 km cells, not for
+  pixel masks: use the full-resolution pilot files, or fetch without `--offset`, for those.
 
 Source: IBRA version 7, DCCEEW, CC BY 4.0, from the ArcGIS REST
 FeatureServer layers

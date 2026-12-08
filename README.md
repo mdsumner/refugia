@@ -111,6 +111,18 @@ Daily McArthur FFDI from xclim (as the Australian Climate Service), per cell and
 - [ ] data as Icechunk stores (prototype 2026-12-05, `sources/barra_icechunk.py`, `notes/icechunk.md`): virtual BARRA-R2 on BoM's public bucket, one fire year, values identical and about ten times faster for the Tasmania box; public on Acacia (`https://projects.pawsey.org.au/refugia/icechunk/BARRA-R2.icechunk`); the full build to come
 - [ ] projections: `kj66` AUST-05i BARPA-R and CCAM, SSP1-2.6 and SSP3-7.0, same code; `toe` added to the metric vocabulary
 
+### National (Australia)
+
+Plan and run notes: [`notes/national.md`](notes/national.md). Order: thermal, fire weather, DEA
+water and green cover, projections.
+
+- [x] all 89 IBRA 7 regions, simplified to about 100 m (`regions/ibra7/ibra7_regions_national.geojson`, `regions/fetch_ibra7.py --all`)
+- [ ] thermal: AGCD sums over the whole grid on Gadi (`REGIONS=australia` in `gadi/agcd_sums.pbs`), exposure with the national IBRA layer (sea cells dropped before the velocity)
+- [ ] gate: national sums equal the pilot sums for cells inside the pilot boxes (`checks/agcd_national_regression.R`)
+- [ ] check: AGCD tmax trends against ACORN-SAT stations; station density beside the trends
+- [ ] fire weather in blocks, daily minimum humidity once, monthly sums, forest mask
+- [ ] DEA water and green cover: decide where it runs
+
 ### Antarctica
 
 - [x] sea ice: daycount, duration, advance and retreat trend, signal-to-noise, velocity and persistence from trend.ice at level 9, scored within the five trend.ice sectors (CCAMLR area carried per cell); see `pilots/antarctica/README.md`

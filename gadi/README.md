@@ -20,6 +20,12 @@ The container image and project defaults follow imos-sor/nci (`jk72`, `gdal-r-py
       -v AGCD_DIR=/g/data/zv2/agcd/v1-0-4,VARS=tmax+tmin+precip \
       gadi/agcd_sums.pbs
 
+National (2026-12-08, `notes/national.md`): the same job over the whole grid, into its own folder,
+
+    qsub -P gv90 -l storage=gdata/zv2+gdata/jk72 -l mem=32GB -l walltime=12:00:00 \
+      -v AGCD_DIR=/g/data/zv2/agcd/v1-0-4,VARS=tmax+tmin+precip,REGIONS=australia,AGCD_FIRST=1970,OUTDIR=/g/data/jk72/$USER/refugia/agcd_L10_national \
+      gadi/agcd_sums.pbs
+
 ## Fire weather (FFDI)
 
 Daily McArthur FFDI for the Tasmania pilot and its level 10 cell sums, fire
