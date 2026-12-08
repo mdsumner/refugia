@@ -17,6 +17,13 @@
 ## commas), each <dir> or <dir>:<netcdf variable>, and the
 ## files are taken as $AGCD_DIR/<dir>/**/r005/01day/*.nc (adjust GLOB_TAIL).
 ## Output: $OUTDIR/agcd_<var>_<region>_<year>_L10.rds (small, rsync or git them back).
+##
+## National (notes/national.md): REGIONS=australia sums the whole grid; give it its own OUTDIR,
+## more memory and time (each year is read whole, about 1.8 GB of values per variable):
+##
+##   qsub -P gv90 -l storage=gdata/zv2+gdata/jk72 -l mem=32GB -l walltime=12:00:00 \
+##        -v AGCD_DIR=/g/data/zv2/agcd/v1-0-4,VARS=tmax+tmin+precip,REGIONS=australia,AGCD_FIRST=1970,OUTDIR=/g/data/jk72/$USER/refugia/agcd_L10_national \
+##        gadi/agcd_sums.pbs
 ## Resumable: rerun the same command if it hits walltime.
 set -euo pipefail
 module load singularity
@@ -26,6 +33,8 @@ SIF=${SIF:-/g/data/jk72/$USER/sif_lib/gdal-r-python-extras_latest.sif}
 VARS=${VARS:-tmax+tmin+precip}
 GLOB_TAIL=${GLOB_TAIL:-mean/r005/01day/*.nc}
 OUTDIR=${OUTDIR:-/g/data/jk72/$USER/refugia/agcd_L10}
+REGIONS=${REGIONS:-tasmania+macdonnell}
+export SINGULARITYENV_AGCD_FIRST=${AGCD_FIRST:-0}   # skip files before this year
 mkdir -p "$OUTDIR"
 export SINGULARITYENV_R_LIBS_USER=/nonexistent SINGULARITYENV_R_LIBS= SINGULARITYENV_PYTHONNOUSERSITE=1
 for item in ${VARS//[+,]/ }; do
@@ -33,6 +42,6 @@ for item in ${VARS//[+,]/ }; do
   g="$AGCD_DIR/$d/$GLOB_TAIL"
   [ "$d" = precip ] && g="$AGCD_DIR/$d/${GLOB_TAIL/mean/total}"
   echo "start $(date -Is) $v from $g"
-  singularity exec -B /g/data "$SIF" Rscript gadi/agcd_sums.R "$g" "$v" "$OUTDIR" 10
+  singularity exec -B /g/data "$SIF" Rscript gadi/agcd_sums.R "$g" "$v" "$OUTDIR" 10 "$REGIONS"
 done
 echo "done $(date -Is): $(ls "$OUTDIR" | wc -l) files in $OUTDIR"

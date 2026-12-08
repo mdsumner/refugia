@@ -19,15 +19,22 @@ Pilot regions:
   Tasmania: every IBRA region in the state (TAS_CODES)
   MacDonnell Ranges: MAC
 
+National: every IBRA region (89) and subregion (419), with --all.
+
 Run from the repository root (standard library only):
 
-  python3 -I regions/fetch_ibra7.py
+  python3 -I regions/fetch_ibra7.py [outdir] [--all] [--offset DEG]
 
-Writes regions/ibra7/ibra7_regions_pilot.geojson and
-regions/ibra7/ibra7_subregions_pilot.geojson.
+Writes <outdir>/ibra7_regions_<set>.geojson and
+<outdir>/ibra7_subregions_<set>.geojson, <set> being "pilot" or "national"
+(outdir defaults to regions/ibra7). --offset DEG asks the server to simplify
+the geometry to within DEG degrees (maxAllowableOffset; 0.001 is about 100 m),
+which keeps the national files small enough for git; coordinates are then
+rounded to match. Without it the geometry is at full service resolution.
 """
 
 import json
+import math
 import os
 import sys
 import urllib.parse
@@ -45,9 +52,9 @@ PAGE = 5
 DIGITS = 6  # decimal degrees kept, about 0.1 m
 
 
-def query(service, fields, offset):
-    where = "REG_CODE_7 IN ({})".format(
-        ",".join("'{}'".format(c) for c in PILOT_CODES))
+def query(service, fields, offset, codes, simplify):
+    where = "1=1" if codes is None else "REG_CODE_7 IN ({})".format(
+        ",".join("'{}'".format(c) for c in codes))
     params = {
         "where": where,
         "outFields": fields,
@@ -58,43 +65,66 @@ def query(service, fields, offset):
         "resultRecordCount": str(PAGE),
         "f": "geojson",
     }
+    if simplify:
+        params["maxAllowableOffset"] = str(simplify)
     url = "{}/{}/FeatureServer/0/query?{}".format(
         BASE, service, urllib.parse.urlencode(params))
     with urllib.request.urlopen(url, timeout=300) as r:
         return json.load(r)
 
 
-def rnd(x):
+def rnd(x, digits=DIGITS):
     if isinstance(x, list):
-        return [rnd(v) for v in x]
-    return round(x, DIGITS)
+        return [rnd(v, digits) for v in x]
+    return round(x, digits)
 
 
-def fetch(service, fields):
+def fetch(service, fields, codes=None, simplify=None):
+    digits = DIGITS
+    if simplify:  # keep a tenth of the tolerance, at most DIGITS
+        digits = min(DIGITS, max(0, -math.floor(math.log10(simplify))) + 1)
     feats = []
     while True:
-        d = query(service, fields, len(feats))
+        d = query(service, fields, len(feats), codes, simplify)
         got = d.get("features", [])
         feats.extend(got)
         if len(got) < PAGE:
             break
     for f in feats:
         f.pop("id", None)
-        f["geometry"]["coordinates"] = rnd(f["geometry"]["coordinates"])
+        f["geometry"]["coordinates"] = rnd(f["geometry"]["coordinates"], digits)
     feats.sort(key=lambda f: (f["properties"]["REG_CODE_7"],
                               f["properties"].get("SUB_CODE_7", "")))
     return {"type": "FeatureCollection", "features": feats}
 
 
-def main(outdir="regions/ibra7"):
+NATIONAL_REGIONS = 89  # IBRA 7: 89 regions, 419 subregions
+NATIONAL_SUBREGIONS = 419
+
+
+def main(argv):
+    everything = "--all" in argv
+    simplify = None
+    if "--offset" in argv:
+        simplify = float(argv[argv.index("--offset") + 1])
+        argv = argv[:argv.index("--offset")] + argv[argv.index("--offset") + 2:]
+    args = [a for a in argv if a != "--all"]
+    outdir = args[0] if args else "regions/ibra7"
+    tag = "national" if everything else "pilot"
     os.makedirs(outdir, exist_ok=True)
     for name, (service, fields) in LAYERS.items():
-        fc = fetch(service, fields)
+        fc = fetch(service, fields, None if everything else PILOT_CODES, simplify)
         codes = sorted({f["properties"]["REG_CODE_7"] for f in fc["features"]})
-        missing = sorted(set(PILOT_CODES) - set(codes))
-        if missing:
-            sys.exit("{}: missing regions {}".format(name, missing))
-        path = os.path.join(outdir, "ibra7_{}_pilot.geojson".format(name))
+        if everything:
+            want = NATIONAL_REGIONS if name == "regions" else NATIONAL_SUBREGIONS
+            if len(fc["features"]) != want:
+                print("{}: {} features, expected {}".format(
+                    name, len(fc["features"]), want), file=sys.stderr)
+        else:
+            missing = sorted(set(PILOT_CODES) - set(codes))
+            if missing:
+                sys.exit("{}: missing regions {}".format(name, missing))
+        path = os.path.join(outdir, "ibra7_{}_{}.geojson".format(name, tag))
         with open(path, "w", encoding="ascii") as fh:
             json.dump(fc, fh, ensure_ascii=True, separators=(",", ":"))
             fh.write("\n")
@@ -102,4 +132,4 @@ def main(outdir="regions/ibra7"):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    main(sys.argv[1:])
