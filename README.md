@@ -119,7 +119,7 @@ water and green cover, projections.
 - [x] all 89 IBRA 7 regions, simplified to about 100 m (`regions/ibra7/ibra7_regions_national.geojson`, `regions/fetch_ibra7.py --all`)
 - [ ] thermal: AGCD sums over the whole grid on Gadi (`REGIONS=australia` in `gadi/agcd_sums.pbs`), exposure with the national IBRA layer (sea cells dropped before the velocity)
 - [ ] gate: national sums equal the pilot sums for cells inside the pilot boxes (`checks/agcd_national_regression.R`)
-- [ ] check: AGCD tmax trends against ACORN-SAT stations; station density beside the trends
+- [ ] check: AGCD tmax trends against ACORN-SAT v2.7.0 stations (`sources/acorn_sat.py`, `checks/agcd_acorn.R`; station annual means done 2026-12-08); station density beside the trends
 - [ ] fire weather in blocks, daily minimum humidity once, monthly sums, forest mask
 - [ ] DEA water and green cover: decide where it runs
 

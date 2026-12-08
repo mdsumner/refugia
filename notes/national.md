@@ -80,17 +80,44 @@ was written, so none of the R changes on this branch has run. Run the gate first
 - Compare the national scoring inside the pilots with the pilot results (`thermal_candidate`):
   coastal cells will differ (nearest region, land-only gradient); interior cells should agree
   where the region is the same.
-- **ACORN-SAT check.** AGCD v1 is not homogenised, and its tmax length scale is about 250 km, so
-  inland trends rest on few stations and station changes can show as trend. The national
-  counterpart of the Harris and Lucas check: annual tmax trends 1971-2025 at the 112 ACORN-SAT
-  stations (homogenised) against the trend of the level 10 cell each sits in. Where AGCD and
-  ACORN-SAT differ, say so per region.
+- **ACORN-SAT check** (set up 2026-12-08, below).
 - **Station density** per cell beside the trend and snr (AGCD v1-0-4 has a precip `weight`
   field; for temperature, station counts from the station list), so a holdout in an empty
   interior reads as interpolation.
 - Quartiles within regions flag a quarter of every region's cells by construction. Holdouts need
   two quarters at once; if the pilots are a guide (140 of 1,521, 9%), expect roughly 10,000 of
   the about 110,000 land cells.
+
+### ACORN-SAT check
+
+AGCD v1 is an analysis of unhomogenised station data, and its tmax length scale is about 250 km,
+so inland trends rest on few stations and station moves or instrument changes can show as trend.
+ACORN-SAT is the Bureau's homogenised daily Tmax and Tmin at 112 stations; comparing each
+station's trend with that of its level 10 cell shows where the AGCD trends can be quoted.
+
+- `sources/acorn_sat.py` (standard library; 40 s, 70 MB) reads ACORN-SAT v2.7.0 (daily to
+  31 December 2025) from the Bureau's FTP and the station list from its station catalogue, and
+  writes annual means to `data/acorn_sat/acorn_sat_v2.7.0_annual.csv`: a month counts with at
+  most 10 days missing, a year with all 12 months. All 112 stations are on the AGCD grid; 7 are
+  in Tasmania and 1 (Alice Springs) in the MacDonnell box. Run 2026-12-08: Hobart 2020 Tmax
+  17.7147 C, the same as from the daily file directly.
+- Station trends 1971-2025 (stations with at least 45 of the 55 years): Tmax 106 stations, median
+  +0.265 C a decade (10th to 90th percentile +0.145 to +0.377; lowest Grove +0.06, Townsville
+  +0.10, Launceston Airport +0.12); Tmin 100 stations, median +0.160 (+0.070 to +0.335).
+- `checks/agcd_acorn.R` compares each station with its level 10 cell: trends of both, their
+  difference, mean bias and the correlation of the detrended annual series, with the cell's IBRA
+  region and holdout flag when the exposure table is given. It runs on the pilot sums now (the 8
+  stations inside the boxes) and on the national sums after the Gadi run:
+
+      Rscript checks/agcd_acorn.R data/acorn_sat/acorn_sat_v2.7.0_annual.csv data/agcd_L10 data/acorn_pilot data/agcd_exposure_L10.rds
+      Rscript checks/agcd_acorn.R data/acorn_sat/acorn_sat_v2.7.0_annual.csv data/agcd_L10_national data/national data/national/agcd_exposure_L10.rds
+
+  Not run yet (no R where it was written). What to read: the rank correlation of trends across
+  stations, since the rule ranks cells within regions; the median difference, for whether AGCD
+  trends can be quoted; and the stations with the largest differences, region by region.
+- Not used: AGCD at the station pixel over NCI THREDDS. AGCD is chunked one whole grid a day, a
+  one-pixel year takes about 11 s, and THREDDS takes one slice of a variable per request, so the
+  112 stations would take over a day from outside NCI. On Gadi it is a quick extract if wanted.
 
 ## 2. Fire weather (to do)
 
